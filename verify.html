@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="logos/logo-mark.png">
+<title>Verify certificate · Rivan EduSphere</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/modules.css">
+<link rel="stylesheet" href="css/mode.css">
+</head>
+<body>
+<div class="verify-page">
+  <img class="verify-logo" src="logos/logo-horizontal.png" alt="Rivan Institute of Aesthetic Science"><p class="muted" style="text-align:center;margin-top:10px;font-weight:600">Public certificate verification</p>
+  <div class="card" style="margin-top:20px">
+    <div class="field"><label>Certificate number</label><div class="row"><input id="no" style="flex:1;padding:11px 14px;border:1px solid #cfd9e8;border-radius:10px;font:inherit" placeholder="e.g. BLS-2026-000187"><button class="btn primary" id="go">Verify</button></div></div>
+    <div id="out" style="margin-top:20px"></div>
+  </div>
+  <p class="muted" style="text-align:center;margin-top:16px;font-size:12px">Prototype: verification reads the demo data stored in this browser.</p>
+</div>
+<script>document.documentElement.dataset.mode=localStorage.getItem("rv_mode")||"dark";document.body.dataset.bg=localStorage.getItem("rv_bg")||"aurora"</script>
+<script src="js/core/util.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/core/seed.js"></script>
+<script src="js/core/ui.js"></script>
+<script src="js/modules/m07-certificates.js"></script>
+<script src="js/modules/m18-qr.js"></script>
+<script>
+(function () {
+  RV.load(); const esc = RV.esc; const ic = RV.icon;
+  const run = () => {
+    const no = document.getElementById('no').value.trim(); const out = document.getElementById('out'); if (!no) { out.innerHTML = ''; return; }
+    const c = RV.db.certificates.find((x) => x.certNo && x.certNo.toLowerCase() === no.toLowerCase());
+    out.innerHTML = c ? `<div class="verify ${c.status === 'Issued' ? 'ok' : 'bad'}">${ic(c.status === 'Issued' ? 'check' : 'ban', 28)}<div><b>${c.status === 'Issued' ? 'Authentic — this certificate is valid' : 'This certificate has been ' + esc(c.status.toLowerCase())}</b><p style="margin:4px 0">${esc(c.frozen.studentName)} completed <b>${esc(c.frozen.courseName)}</b></p><small>${esc(c.frozen.instituteName)} · Issued ${RV.fmtDate(c.issuedOn)} · No. ${esc(c.certNo)}</small></div></div>` : `<div class="verify bad">${ic('x', 28)}<div><b>No certificate found</b><p>The number is not in our records.</p></div></div>`;
+  };
+  document.getElementById('go').onclick = run; document.getElementById('no').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+  const P = new URLSearchParams(location.search); const q = P.get('no'); if (q) { document.getElementById('no').value = q; run(); }
+  const eid = P.get('e');
+  if (eid) { /* QR from a student's profile: show course / certificate status for that enrollment */
+    const en = RV.db.enrollments.find((x) => x.id === eid); const out = document.getElementById('out');
+    document.querySelector('.field').style.display = 'none';
+    out.innerHTML = en && RV.certScan ? RV.certScan.view(en) : '<div class="verify bad">' + ic('ban', 28) + '<div><b>QR code not recognised</b><small>This enrollment was not found. Prototype data lives in the browser that created it.</small></div></div>';
+  }
+})();
+</script>
+</body>
+</html>

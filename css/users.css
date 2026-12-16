@@ -1,0 +1,12 @@
+/* User management */
+.role-ribbon { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.rchip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 112px; padding: 10px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.7); background: linear-gradient(145deg, rgba(255,255,255,.72), rgba(255,255,255,.34)); color: var(--ink); text-align: left; transition: .18s; box-shadow: 0 8px 20px -14px rgba(10,35,80,.4); cursor: pointer; }
+.rchip b { font-family: var(--head); font-size: 22px; line-height: 1; } .rchip span { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.rchip:hover { transform: translateY(-2px); border-color: #c9a45c; } .rchip.on { background: linear-gradient(135deg, #0b2a66, #1768c4); color: #fff; border-color: transparent; } .rchip.on span { color: #dbe7ff; }
+.id-note { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 12px; background: var(--brass-soft); font-size: 13px; }
+.spoc { border: 1px dashed #b9c6dc; border-radius: 14px; padding: 12px 14px; margin: 10px 0; } .spoc-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.spoc input { width: 100%; padding: 10px 12px; border: 1px solid #cfd9e8; border-radius: 9px; background: #fff; font: inherit; }
+.invite { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: rgba(10,35,80,.06); padding: 14px; border-radius: 12px; margin: 0; }
+.acc-row { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; } .acc-row b { display: inline-flex; gap: 8px; align-items: center; } .acc-row span { display: flex; gap: 4px; flex-wrap: wrap; }
+:root[data-mode="dark"] .rchip { background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); color: #fff; border-color: rgba(255,255,255,.2); } :root[data-mode="dark"] .rchip span { color: #b9cbee; } :root[data-mode="dark"] .rchip.on { background: linear-gradient(135deg, #234c9e, #2a86ee); }
+:root[data-mode="dark"] .invite { background: rgba(255,255,255,.07); color: #dbe6ff; } :root[data-mode="dark"] .spoc { border-color: rgba(255,255,255,.25); } :root[data-mode="dark"] .spoc input { background: rgba(255,255,255,.09); color: #dbe6ff; border-color: rgba(255,255,255,.22); }

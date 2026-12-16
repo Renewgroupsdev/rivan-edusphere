@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="logos/logo-mark.png">
+<title>Admission enquiry · Rivan EduSphere</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/modules.css">
+<link rel="stylesheet" href="css/mode.css">
+<style>
+.eq { max-width: 560px; margin: 0 auto; padding: 28px 16px 48px; } .eq img.lg { display: block; margin: 0 auto 8px; max-width: 280px; width: 100%; }
+.eq h1 { font-size: 26px; text-align: center; margin: 8px 0 4px; } .eq .sub { text-align: center; margin: 0 0 18px; opacity: .8; }
+.eq .card { padding: 20px; } .eq .f { display: grid; gap: 6px; margin-bottom: 14px; } .eq label { font-size: 13px; font-weight: 600; } .eq label i { color: #e5484d; font-style: normal; }
+.eq input, .eq select, .eq textarea { width: 100%; box-sizing: border-box; padding: 12px 13px; border: 1px solid #cfd9e8; border-radius: 10px; font: inherit; background: #fff; color: #12203f; }
+.eq .err { color: #c62828; font-size: 12.5px; min-height: 16px; } .eq .go { width: 100%; padding: 13px; font-size: 15px; justify-content: center; }
+.eq .done { text-align: center; padding: 30px 10px; } .eq .done b { font-size: 20px; display: block; margin: 10px 0 6px; }
+</style>
+</head>
+<body>
+<div class="eq">
+  <img class="lg" src="logos/logo-horizontal.png" alt="Rivan Institute of Aesthetic Science">
+  <h1>Admission enquiry</h1>
+  <p class="sub">Share a few details and our team will call you to guide your admission.</p>
+  <div class="card" id="card">
+    <form id="f" novalidate>
+      <div class="f"><label>Full name <i>*</i></label><input id="name" maxlength="100" autocomplete="name"><span class="err" data-e="name"></span></div>
+      <div class="f"><label>Mobile number <i>*</i></label><input id="mobile" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number" autocomplete="tel"><span class="err" data-e="mobile"></span></div>
+      <div class="f"><label>Email <i>*</i></label><input id="email" type="email" autocomplete="email"><span class="err" data-e="email"></span></div>
+      <div class="f"><label>Course of interest <i>*</i></label><select id="course"></select><span class="err" data-e="course"></span></div>
+      <div class="f"><label>Anything we should know?</label><textarea id="notes" rows="3" maxlength="500"></textarea></div>
+      <button class="btn primary go" type="submit">Submit enquiry</button>
+    </form>
+  </div>
+  <p class="muted" style="text-align:center;margin-top:16px;font-size:12px">Prototype: the enquiry is saved in this browser's demo data.</p>
+</div>
+<script>document.documentElement.dataset.mode=localStorage.getItem("rv_mode")||"dark";document.body.dataset.bg=localStorage.getItem("rv_bg")||"aurora"</script>
+<script src="js/core/util.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/core/seed.js"></script>
+<script>
+(function () {
+  var RV = window.RV; RV.load();
+  var $ = function (id) { return document.getElementById(id); };
+  var src = (new URLSearchParams(location.search).get('src') || 'website').toLowerCase();
+  var SRC = { whatsapp: 'Social Media', website: 'Website', campaign: 'Campaign', referral: 'Referral' }[src] || 'Website';
+  $('course').innerHTML = '<option value="">Select a course…</option>' + RV.db.courses.filter(function (c) { return c.status === 'Published'; }).map(function (c) { return '<option value="' + c.id + '">' + RV.esc(c.name) + '</option>'; }).join('');
+  function setErr(k, m) { var e = document.querySelector('[data-e="' + k + '"]'); if (e) e.textContent = m || ''; }
+  $('f').addEventListener('submit', function (ev) {
+    ev.preventDefault(); var ok = true; ['name', 'mobile', 'email', 'course'].forEach(function (k) { setErr(k, ''); });
+    var name = $('name').value.trim(), mobile = $('mobile').value.trim(), email = $('email').value.trim(), course = $('course').value;
+    if (!name) { setErr('name', 'Enter your name.'); ok = false; }
+    if (!/^[0-9]{10}$/.test(mobile)) { setErr('mobile', 'Enter a 10-digit mobile number.'); ok = false; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setErr('email', 'Enter a valid email.'); ok = false; }
+    if (!course) { setErr('course', 'Choose a course.'); ok = false; }
+    if (ok && RV.db.enquiries.some(function (l) { return l.mobile === mobile && l.stage !== 'Enrolled' && l.stage !== 'Not Converted'; })) { setErr('mobile', 'We already have an open enquiry for this number — our team will call you.'); ok = false; }
+    if (!ok) return;
+    /* least-loaded active telecaller who is not offline */
+    var open = function (id) { return RV.db.enquiries.filter(function (l) { return l.counsellorId === id && l.stage !== 'Enrolled' && l.stage !== 'Not Converted' && l.validation !== 'Invalid'; }).length; };
+    var tc = RV.db.users.filter(function (u) { return u.role === 'telecaller' && u.status === 'Active'; });
+    var live = tc.filter(function (u) { return u.agentStatus !== 'offline'; }); var pool = live.length ? live : tc;
+    pool.sort(function (a, b) { return open(a.id) - open(b.id); }); var agent = pool[0] ? pool[0].id : '';
+    var c = RV.get('courses', course);
+    var lead = { id: RV.uid('L', 3), name: name, mobile: mobile, email: email, courseId: course, instituteId: RV.db.institutes[0] ? RV.db.institutes[0].id : '', source: SRC, counsellorId: agent, stage: 'New', validation: 'Pending', fu: { type: 0, time: '10:00', count: 0 },
+      nextFollowUp: RV.addDays(RV.today(), 1), notes: $('notes').value.trim(), createdOn: RV.today(), history: [{ at: RV.stamp(), by: 'Enquiry form', text: 'Enquiry captured from the public form (' + SRC + ')' + (agent ? ' · assigned to ' + RV.name('users', agent) : '') }], convertedStudentId: null, reason: '' };
+    RV.db.enquiries.push(lead);
+    RV.notify('enquiry_new', { roles: ['telecaller', 'admin'], title: 'New admission enquiry', text: name + ' — ' + (c ? c.name : ''), link: '#/enquiries' });
+    RV.feed('enquiry', 'New enquiry: ' + name + ' — ' + (c ? c.name : '') + ' (' + SRC + ')', { roles: ['admin', 'telecaller', 'counsellor'] }); RV.save();
+    $('card').innerHTML = '<div class="done"><div style="font-size:44px">✅</div><b>Thank you, ' + RV.esc(name.split(' ')[0]) + '!</b><p class="muted">Your enquiry <b>' + lead.id + '</b> has been received. Our admissions team will call you shortly on ' + RV.esc(mobile) + '.</p></div>';
+  });
+})();
+</script>
+</body>
+</html>

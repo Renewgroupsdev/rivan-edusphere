@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="logos/logo-mark.png">
+<title>Rivan EduSphere — Sign in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/login.css">
+</head>
+<body class="login-body">
+<div class="login">
+  <section class="login-hero">
+    <div class="hero-inner">
+      <div class="login-logo"><img src="logos/logo-horizontal.png" alt="Rivan Institute of Aesthetic Science"></div>
+      <h1>One platform for learning,<br>partner institutes &amp; certification.</h1>
+      <p>A working proof-of-concept of all 13 modules: role-scoped dashboards, dual-approval certificates, automatic institute payables, proctored assessments and an admission pipeline — running entirely in your browser.</p>
+      <ul class="hero-points">
+        <li><b>13</b><span>functional modules</span></li>
+        <li><b>6</b><span>role-based personas</span></li>
+        <li><b>2</b><span>stage certificate approval</span></li>
+      </ul>
+      <div class="hero-flow"><span>Enquiry</span><i></i><span>Enrol</span><i></i><span>Attend</span><i></i><span>Assess</span><i></i><span>Certify</span><i></i><span>Settle</span></div>
+    </div>
+  </section>
+  <section class="login-panel">
+    <div class="panel-inner">
+      <div class="eyebrow">Sign in</div>
+      <h2>Welcome back</h2>
+      <p class="muted">Sign in with your own username and password. You will only see the modules your role is allowed to use.</p>
+      <form class="login-form" id="login-form" autocomplete="on" novalidate>
+        <label class="lf">Username or email<input id="lf-user" name="username" autocomplete="username" autofocus></label>
+        <label class="lf">Password<span class="lf-pw"><input id="lf-pw" name="password" type="password" autocomplete="current-password"><button type="button" id="lf-eye" aria-label="Show password">Show</button></span></label>
+        <div class="login-err" id="login-err" hidden></div>
+        <button class="btn primary lf-go" id="lf-go" type="submit">Sign in</button>
+      </form>
+      <details class="more-users" id="demo-box">
+        <summary>Demo accounts (one per role)</summary>
+        <p class="muted" style="margin:8px 0">Pick a role to fill its username. Demo password for every account: <b id="demo-pw"></b></p>
+        <div class="persona-grid" id="persona-grid"></div>
+      </details>
+      <p class="fine">Prototype data is stored in this browser only (localStorage). All names, figures and amounts are fictional.</p>
+    </div>
+  </section>
+</div>
+<script src="js/core/util.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/core/seed.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>
