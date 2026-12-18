@@ -27,7 +27,7 @@
     const edit = !!ch;
     UI.formModal({ title: edit ? 'Edit module' : 'Add module', subtitle: esc(c.name), size: 'sm', submit: edit ? 'Save module' : 'Add module',
       values: edit ? { name: ch.name, status: ch.status || 'Published', desc: ch.desc || '' } : { status: 'Published' },
-      fields: [{ key: 'name', label: 'Module name', required: true, span: 2 }, { key: 'status', label: 'Status', type: 'select', options: [{ v: 'Published', l: 'Published' }, { v: 'Draft', l: 'Draft (hidden from learners)' }], noBlank: true, span: 2 }, { key: 'desc', label: 'Description', type: 'textarea', span: 2 }],
+      fields: [{ key: 'name', label: 'Module name', required: true, span: 2 }, { key: 'status', label: 'Status', type: 'select', options: [{ v: 'Published', l: 'Published' }, { v: 'Draft', l: 'Draft (hidden from students)' }], noBlank: true, span: 2 }, { key: 'desc', label: 'Description', type: 'textarea', span: 2 }],
       onSubmit: (v) => { if (edit) { ch.name = v.name; ch.status = v.status; ch.desc = v.desc; log(c, 'Edited module ' + v.name); } else { chaptersOf(c).push({ id: nid('M'), name: v.name, status: v.status, desc: v.desc, lessons: [] }); log(c, 'Added module ' + v.name); } UI.toast(edit ? 'Module saved.' : 'Module added.'); redraw(); } });
   }
 

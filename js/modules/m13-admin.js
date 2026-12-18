@@ -58,18 +58,35 @@
   }
 
   /* ---------- settings ---------- */
+  /* Finance & approval card: the payout method becomes two choice cards, and the other fields are grouped under headings */
+  const PAYOUT_CHOICES = [
+    { v: 'voucher', title: 'Voucher based', icon: 'file', tag: 'Automatic', steps: ['Certificate is issued', 'A payable voucher is created at the locked rate', 'Finance approves it', 'Finance pays it with the bank reference and TDS'], best: 'Best when you pay certificate by certificate.' },
+    { v: 'proforma', title: 'Pro-forma based', icon: 'rupee', tag: 'On request', steps: ['Certificates are approved', 'The institute raises a pro-forma for its students', 'Admin pays it in parts or in full', 'A receipt and settlement voucher is created for each payment'], best: 'Best when institutes are paid in bulk or in instalments.' }];
+  function financeCard(panel) {
+    const wrap = RV.$('[data-field="payoutMode"]', panel); if (!wrap) return; const sel = RV.$('select', wrap); const card = wrap.closest('.card');
+    card.classList.add('st-wide'); wrap.classList.add('pm-field');
+    const draw = () => { wrap.innerHTML = `<label>Institute payout method</label><div class="pm-cards">${PAYOUT_CHOICES.map((c) => `<button type="button" class="pm-card ${sel.value === c.v ? 'on' : ''}" data-pm="${c.v}" aria-pressed="${sel.value === c.v}"><span class="pm-h">${ic(c.icon, 18)}<b>${c.title}</b><em>${c.tag}</em><i class="pm-tick">${sel.value === c.v ? ic('check', 14) : ''}</i></span><ol>${c.steps.map((s) => `<li>${s}</li>`).join('')}</ol><small>${c.best}</small></button>`).join('')}</div><small class="hint">Applies to certificates approved or issued from now on. Existing vouchers and pro-formas stay as they are.</small>`; wrap.appendChild(sel); sel.hidden = true; };
+    draw();
+    wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-pm]'); if (!b) return; sel.value = b.dataset.pm; sel.dispatchEvent(new Event('change', { bubbles: true })); draw(); });
+    const head = (text) => `<h5 class="form-sec span2">${text}</h5>`;
+    wrap.insertAdjacentHTML('beforebegin', head('Payout method'));
+    RV.$('[data-field="defaultRate"]', panel).insertAdjacentHTML('beforebegin', head('Rates & payment terms'));
+    RV.$('[data-field="allowSamePerson"]', panel).insertAdjacentHTML('beforebegin', head('Approval policy'));
+  }
+
   function settingsTab(panel) {
     const S = RV.db.settings;
     const sec = (title, sub, fields) => ({ title, sub, fields });
     const SECS = [
       sec('Academic year & numbering', 'Applied to new records only', [{ key: 'academicYear', label: 'Current academic year', required: true }, { key: 'ayStartMonth', label: 'Year starts (month 1–12)', type: 'number', min: 1, max: 12 }, { key: 'idFormat', label: 'Student ID format', required: true, hint: 'Tokens: {YYYY} {####}' }, { key: 'certFormat', label: 'Certificate numbering', required: true, hint: 'Tokens: {CODE} {YYYY} {######}' }]),
       sec('Eligibility & task thresholds', 'Drive automatic certificate checks', [{ key: 'minAttendance', label: 'Minimum attendance %', type: 'number', min: 0, max: 100 }, { key: 'minScore', label: 'Minimum assessment score %', type: 'number', min: 0, max: 100 }, { key: 'completionThreshold', label: 'Completion threshold %', type: 'number', min: 1, max: 100 }, { key: 'lateWindowDays', label: 'Default late window (days)', type: 'number', min: 0 }, { key: 'latePenaltyPct', label: 'Default lateness deduction %', type: 'number', min: 0, max: 100 }]),
-      sec('Finance & approval policy', 'Rate cards override the default rate', [{ key: 'defaultRate', label: 'Default payable rate (₹)', type: 'number', min: 0 }, { key: 'taxPct', label: 'Default TDS %', type: 'number', min: 0, max: 30 }, { key: 'dueDays', label: 'Payment terms (days)', type: 'number', min: 0 }, { key: 'allowSamePerson', type: 'checkbox', label: 'Policy', text: 'Allow one person to give both certificate approvals' }]),
+      sec('Finance & approval policy', 'Rate cards override the default rate', [{ key: 'payoutMode', label: 'Institute payout method', type: 'select', noBlank: true, span: 2, options: [{ v: 'voucher', l: 'Voucher based — a payable is created when a certificate is issued; finance approves and pays it' }, { v: 'proforma', l: 'Pro-forma based — the institute raises a pro-forma for approved certificates; admin pays it in parts or in full' }], hint: 'Applies to certificates approved or issued from now on. Existing vouchers and pro-formas stay as they are.' }, { key: 'defaultRate', label: 'Default payable rate (₹)', type: 'number', min: 0 }, { key: 'taxPct', label: 'Default TDS %', type: 'number', min: 0, max: 30 }, { key: 'dueDays', label: 'Payment terms (days)', type: 'number', min: 0 }, { key: 'allowSamePerson', type: 'checkbox', label: 'Policy', text: 'Allow one person to give both certificate approvals' }]),
       sec('Exam integrity defaults', 'Tier can still be set per assessment', [{ key: 'proctorDefault', label: 'Default tier', type: 'select', noBlank: true, options: ['Off', 'Standard', 'Strict'] }, { key: 'maxViolations', label: 'Violations before auto-submit', type: 'number', min: 1, max: 10 }, { key: 'videoRetentionDays', label: 'Video retention (days)', type: 'number', min: 1 }]),
       sec('Community chat policy', 'Enforced server-side on every post', [{ key: 'allowStudentDM', type: 'checkbox', label: 'DMs', text: 'Allow student ↔ classmate direct messages' }, { key: 'maxFileMB', label: 'Max file size (MB)', type: 'number', min: 1, max: 50 }, { key: 'allowedFileTypes', label: 'Allowed file types (comma separated)', span: 2 }, { key: 'blockedWords', label: 'Blocked words (comma separated)', type: 'textarea', span: 2 }])];
     const vals = Object.assign({}, S, { allowedFileTypes: S.allowedFileTypes.join(', '), blockedWords: S.blockedWords.join(', ') }); const all = SECS.reduce((a, s) => a.concat(s.fields), []);
     panel.innerHTML = `<div class="settings">${SECS.map((s) => `<div class="card"><div class="card-h"><div><h3>${s.title}</h3><small>${s.sub}</small></div></div><div class="form-grid">${s.fields.map((f) => UI.fieldHtml(f, vals)).join('')}</div></div>`).join('')}</div><div class="savebar"><span class="muted">${ic('info', 14)} Rate-card and threshold changes affect only future approvals.</span><button class="btn primary" id="st-save">${ic('check', 16)} Save settings</button></div>`;
     UI.wireForm(panel, all, vals);
+    financeCard(panel);
     RV.$('#st-save', panel).onclick = () => {
       const v = UI.readForm(panel, all); const err = UI.validate(panel, all, v); if (err) return UI.toast(err, 'err'); if (!/\{#+\}/.test(v.idFormat) || !/\{#+\}/.test(v.certFormat)) return UI.toast('Numbering formats need a {####} counter token.', 'err');
       const changed = []; Object.keys(v).forEach((k) => { const nv = k === 'allowedFileTypes' ? v[k].split(',').map((x) => x.trim().toLowerCase()).filter(Boolean) : k === 'blockedWords' ? v[k].split(',').map((x) => x.trim()).filter(Boolean) : v[k]; if (JSON.stringify(nv) !== JSON.stringify(S[k])) { changed.push(k + ': ' + JSON.stringify(S[k]) + ' → ' + JSON.stringify(nv)); S[k] = nv; } });

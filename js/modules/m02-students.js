@@ -16,8 +16,8 @@
     RV.feed('enrollment', `New student ${rec.name} added to ${RV.name('batches', rec.batchId)}`, { roles: ['admin', 'institute', 'mentor'], instituteId: rec.instituteId, batchId: rec.batchId });
     return { rec, pw };
   };
-  RV.showCredentials = (rec, pw) => UI.modal({ title: 'Login credentials generated', subtitle: 'Shown once — share securely with the learner.', size: 'sm',
-    body: `<div class="cred">${UI.kv([['Student ID', `<b>${esc(rec.id)}</b>`], ['Username', esc(rec.email)], ['Temporary password', `<code class="pw">${esc(pw)}</code>`]])}</div><p class="muted" style="margin-top:12px;font-size:12.5px">The learner will be asked to change the password on first sign-in. (POC: password is informational only.)</p>`, footer: [{ label: 'Done', cls: 'primary' }] });
+  RV.showCredentials = (rec, pw) => UI.modal({ title: 'Login credentials generated', subtitle: 'Shown once — share securely with the student.', size: 'sm',
+    body: `<div class="cred">${UI.kv([['Student ID', `<b>${esc(rec.id)}</b>`], ['Username', esc(rec.email)], ['Temporary password', `<code class="pw">${esc(pw)}</code>`]])}</div><p class="muted" style="margin-top:12px;font-size:12.5px">The student will be asked to change the password on first sign-in. (POC: password is informational only.)</p>`, footer: [{ label: 'Done', cls: 'primary' }] });
 
   function setStatus(s, dv) {
     const m = UI.modal({ title: 'Lifecycle status — ' + esc(s.name), size: 'sm', persistent: true,
@@ -122,8 +122,8 @@
     render(host) {
       host.classList.add("stu-page");
       const u = RV.me(); const own = u.role === 'student';
-      if (own && u.studentId && RV.get('students', u.studentId)) { host.innerHTML = UI.head({ num: 2, group: 'Academic Core', title: 'My Profile', sub: 'Your learner record, courses, attendance, assessments and certificates.' }) + '<div id="mp-host"></div>'; profile(RV.get('students', u.studentId), null, RV.$('#mp-host', host)); return; }
-      host.innerHTML = UI.head({ num: 2, group: 'Academic Core', title: 'Student Management', sub: 'Master learner records linked to institute, batch, enrollment, attendance and certificates.', actions: UI.scopeNote() }) +
+      if (own && u.studentId && RV.get('students', u.studentId)) { host.innerHTML = UI.head({ num: 2, group: 'Academic Core', title: 'My Profile', sub: 'Your student record, courses, attendance, assessments and certificates.' }) + '<div id="mp-host"></div>'; profile(RV.get('students', u.studentId), null, RV.$('#mp-host', host)); return; }
+      host.innerHTML = UI.head({ num: 2, group: 'Academic Core', title: 'Student Management', sub: 'Master student records linked to institute, batch, enrollment, attendance and certificates.', actions: UI.scopeNote() }) +
         UI.flow(['Admission / Add', 'Auto-generated ID & login', 'Batch assignment', 'Active ⇄ Suspended / Inactive'], -1, 'Workflow') + '<div id="dv"></div>';
       UI.dataView(RV.$('#dv', host), {
         mod: 'students', entity: 'students', noun: 'student', idPrefix: 'RVN-', addLabel: 'Add student', exportName: 'students', searchPlaceholder: 'Search name, ID, mobile, email, institute, batch…',

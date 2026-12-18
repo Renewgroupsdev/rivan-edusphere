@@ -24,7 +24,7 @@
       wording: () => `<div class="cs-grid"><div class="field"><label>Certificate type</label><select data-k="type">${TYPES.map((t) => `<option ${M.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="field"><label>Title <i>*</i></label><input data-k="title" maxlength="120" value="${esc(M.title)}"></div></div>
         <div class="field"><label>Wording</label><textarea data-k="body" rows="4" maxlength="1000">${esc(M.body)}</textarea><small class="hint">Placeholders: {student} {course} {score} {date} {no}</small></div>`,
-      logos: () => `${sw('Institute logo', 'showLogo', M.showLogo !== false, 'The logo of the learner’s institute (or the image below).')}
+      logos: () => `${sw('Institute logo', 'showLogo', M.showLogo !== false, 'The logo of the student’s institute (or the image below).')}
         <div class="cs-grid"><div class="field"><label>Institute logo position</label>${posSel('logoPos', M.logoPos)}</div>
         <div class="field"><label>Replace institute logo</label><div class="cs-up-row">${M.logoImage ? `<img class="cs-thumb" src="${M.logoImage}" alt=""><button type="button" class="link-btn" data-clr="logoImage">${ic('trash', 14)} Remove</button>` : '<span class="muted">Using institute logo</span>'}<label class="btn ghost sm cs-up">${ic('upload', 14)} Upload<input type="file" hidden accept="image/png,image/jpeg" data-up="logoImage"></label></div></div></div>
         <div class="sec-t">Extra logos</div>${M.logos.map((l, i) => `<div class="cs-logo-row"><img class="cs-thumb" src="${l.image}" alt=""><select data-lp="${i}">${['left', 'center', 'right'].map((p) => `<option value="${p}" ${l.position === p ? 'selected' : ''}>${p[0].toUpperCase() + p.slice(1)}</option>`).join('')}</select><button type="button" class="link-btn" data-lrm="${i}">${ic('trash', 14)} Remove</button></div>`).join('') || '<p class="muted">No extra logos.</p>'}
@@ -37,12 +37,12 @@
       numbering: () => `<div class="cs-grid three"><div class="field"><label>Number format</label><input data-n="certFormat" maxlength="40" value="${esc(N.certFormat)}"><small class="hint">Tokens {CODE} {YYYY} {######}</small></div>
         <div class="field"><label>Minimum attendance %</label><input type="number" min="0" max="100" data-n="minAttendance" value="${N.minAttendance}"><small class="hint">Below this is flagged “Override needed”.</small></div>
         <div class="field"><label>Minimum score %</label><input type="number" min="0" max="100" data-n="minScore" value="${N.minScore}"><small class="hint">0 means no minimum.</small></div></div>
-        <div class="dv-banner">${ic('info', 16)} Every completed course is sent to <b>Pending Admin Approval</b>. Learners below these minimums are flagged and need an approver override.</div>`
+        <div class="dv-banner">${ic('info', 16)} Every completed course is sent to <b>Pending Admin Approval</b>. Students below these minimums are flagged and need an approver override.</div>`
     };
     const draw = () => {
       panel.innerHTML = `<div class="cs"><div class="cs-left"><div class="cs-ribbon" role="tablist">${TABS.map(([k, l, i]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-t="${k}">${ic(i, 15)}<span>${l}</span></button>`).join('')}</div><section class="cs-sec">${sec[tab]()}</section>
         <div class="cs-actions"><button type="button" class="btn primary" data-save>${ic('check', 15)} Save settings</button><button type="button" class="btn ghost" data-reset>Reset to defaults</button></div></div>
-        <aside class="cs-right"><h4>${ic('eye', 16)} Live preview</h4><div class="cert-scale"><div id="cs-prev"></div></div><p class="hint">A sample learner and course are shown. Issued certificates keep the design they were issued with.</p></aside></div>`;
+        <aside class="cs-right"><h4>${ic('eye', 16)} Live preview</h4><div class="cert-scale"><div id="cs-prev"></div></div><p class="hint">A sample student and course are shown. Issued certificates keep the design they were issued with.</p></aside></div>`;
       prev();
     };
     draw();

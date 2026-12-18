@@ -15,7 +15,7 @@
     return { studs, ids, enr };
   }
   function attRate(ids, courseId) {
-    const v = [...ids].map((id) => RV.attStats(id, courseId).pct).filter((x) => x != null); /* average of learners' check-in attendance */
+    const v = [...ids].map((id) => RV.attStats(id, courseId).pct).filter((x) => x != null); /* average of students' check-in attendance */
     return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : 0;
   }
   function pendingCerts() {
@@ -83,7 +83,7 @@
         <div class="stack"><div class="card"><div class="card-h"><h3>Action queue</h3></div>${queue() || UI.empty('check', 'Nothing pending', 'You are all caught up.')}</div></div>
       </div>
       <div class="grid g3 sp">
-        <div class="card"><div class="card-h"><h3>Learner progress</h3></div>${UI.donut(states, enr.length, 'enrollments')}</div>
+        <div class="card"><div class="card-h"><h3>Student progress</h3></div>${UI.donut(states, enr.length, 'enrollments')}</div>
         <div class="card"><div class="card-h"><h3>${r === 'admin' ? 'Attendance by institute' : 'Attendance by batch'}</h3></div>${UI.hbars(r === 'admin' ? byInst : byBatch)}</div>
         <div class="card"><div class="card-h"><h3>Live activity</h3><span class="pill brass">${ic('clock', 12)} live</span></div>${feedHtml()}</div>
       </div>`;

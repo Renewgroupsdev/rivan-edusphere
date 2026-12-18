@@ -1,6 +1,6 @@
 /* m27 — Accounts: student fees. Each student's own course-fee account (total · paid · pending) and a receipt for every
    payment received from the student. Separate from the institute payout requests (m26): that is money going OUT to institutes,
-   this is money coming IN from learners. Shown as the "Student fees" tab of Accounts. */
+   this is money coming IN from students. Shown as the "Student fees" tab of Accounts. */
 (function () {
   'use strict';
   const RV = window.RV; const UI = RV.ui; const esc = RV.esc; const ic = RV.icon;

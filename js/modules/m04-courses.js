@@ -8,7 +8,7 @@
   const STAGE = { 'Pending Mentor Review': 4, 'Flagged – Mentor Review': 4, 'Returned for Resubmission': 5, Accepted: 5, 'Result Published': 7, Superseded: 5, Void: 5 };
   const isStaff = () => ['admin', 'mentor'].includes(RV.role());
   const myCode = (cid) => RV.name('courses', cid, 'code');
-  const actMaxRaw = (a) => a.questionIds.reduce((t, id) => t + ((RV.get('questions', id) || {}).marks || 0), 0);
+  const actMaxRaw = (a) => (a.questionIds || []).reduce((t, id) => t + ((RV.get('questions', id) || {}).marks || 0), 0);
   /* ERP-style stat cards for the student screens */
   const myEnr = () => RV.db.enrollments.filter((e) => e.studentId === (RV.me() || {}).studentId);
   const S_ = (label, value, icon, tone, sub) => ({ label, value, icon, tone, sub });
@@ -64,17 +64,17 @@
   function enrolModal(c, after) {
     if (c.status !== 'Published') return UI.toast('Only Published courses are open for enrollment.', 'warn');
     const left = () => RV.vis.students().filter((s) => s.status === 'Active' && !RV.db.enrollments.some((e) => e.studentId === s.id && e.courseId === c.id));
-    if (!left().length) return UI.toast('Every active learner in your scope is already enrolled in this course.', 'warn');
+    if (!left().length) return UI.toast('Every active student in your scope is already enrolled in this course.', 'warn');
     const S = { q: '', batch: '', pick: new Set() };
     const groupsOf = () => { const q = S.q.toLowerCase(); const by = {}; left().forEach((s) => { (by[s.batchId] = by[s.batchId] || []).push(s); });
       return Object.keys(by).filter((b) => !S.batch || b === S.batch).map((b) => ({ id: b, name: RV.name('batches', b), all: by[b], shown: by[b].filter((s) => !q || (s.name + ' ' + s.id).toLowerCase().includes(q)) })).filter((g) => g.shown.length); };
-    const m = UI.modal({ title: 'Enrol new student', subtitle: esc(c.name) + ' · only learners not yet enrolled are listed', size: 'lg', persistent: true,
-      body: `<div class="bk-filters"><div class="field"><label>Batch</label><select id="en-b"><option value="">All batches</option>${RV.opt.batches().filter((b) => left().some((s) => s.batchId === b.v)).map((b) => `<option value="${esc(b.v)}">${esc(b.l)}</option>`).join('')}</select></div><div class="field span2"><label>Search learner</label><input id="en-q" type="search" placeholder="Name or ID…"></div></div><div class="bk-bar"><span class="muted">Tick a batch to enrol everyone in it, or pick individual learners from any batch.</span><b id="en-n"></b></div><div id="en-l" class="en-list"></div>`,
+    const m = UI.modal({ title: 'Enrol new student', subtitle: esc(c.name) + ' · only students not yet enrolled are listed', size: 'lg', persistent: true,
+      body: `<div class="bk-filters"><div class="field"><label>Batch</label><select id="en-b"><option value="">All batches</option>${RV.opt.batches().filter((b) => left().some((s) => s.batchId === b.v)).map((b) => `<option value="${esc(b.v)}">${esc(b.l)}</option>`).join('')}</select></div><div class="field span2"><label>Search student</label><input id="en-q" type="search" placeholder="Name or ID…"></div></div><div class="bk-bar"><span class="muted">Tick a batch to enrol everyone in it, or pick individual students from any batch.</span><b id="en-n"></b></div><div id="en-l" class="en-list"></div>`,
       footer: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Enrol selected', cls: 'primary', icon: 'check', close: false, onClick: (api) => {
-        if (!S.pick.size) { UI.toast('Tick a batch or at least one learner.', 'err'); return false; }
+        if (!S.pick.size) { UI.toast('Tick a batch or at least one student.', 'err'); return false; }
         const byBatch = {}; left().forEach((s) => (byBatch[s.batchId] = byBatch[s.batchId] || []).push(s)); let ok = 0, whole = 0;
         Object.keys(byBatch).forEach((b) => { const all = byBatch[b]; const chosen = all.filter((s) => S.pick.has(s.id)); if (!chosen.length) return; const full = chosen.length === all.length; if (full) whole++; chosen.forEach((s) => { const r = RV.enroll(s.id, c.id, true, full ? 'Batch' : 'Individual'); if (r.enrollment) ok++; }); });
-        RV.feed('enrollment', `${ok} learner(s) enrolled in ${c.name}`, { roles: ['admin', 'institute', 'mentor'] }); RV.audit('enrollment', 'Enrol from course list', `${c.code}: ${ok} learners`); RV.save(); api.close(); UI.toast(`${ok} learner(s) enrolled in ${c.name}.`); if (after) after(); return false; } }],
+        RV.feed('enrollment', `${ok} student(s) enrolled in ${c.name}`, { roles: ['admin', 'institute', 'mentor'] }); RV.audit('enrollment', 'Enrol from course list', `${c.code}: ${ok} students`); RV.save(); api.close(); UI.toast(`${ok} student(s) enrolled in ${c.name}.`); if (after) after(); return false; } }],
       onMount: (api) => {
         const el = api.el; const $ = (s) => RV.$(s, el);
         const draw = () => { const gs = groupsOf(); $('#en-n').textContent = S.pick.size + ' selected';
@@ -95,8 +95,8 @@
       const en = all(); const q = S.q.toLowerCase(); const rows = en.filter((e) => (!S.batch || e.batchId === S.batch) && (!S.st || e.state === S.st) && (!q || (RV.name('students', e.studentId) + ' ' + e.studentId).toLowerCase().includes(q)));
       const done = en.filter((e) => e.state === 'Completed').length; const avg = en.length ? Math.round(en.reduce((s, e) => s + (e.progress || 0), 0) / en.length) : 0; const batches = RV.uniq(en.map((e) => e.batchId));
       host.innerHTML = `<div class="stats pn-stats"><div class="stat blue"><div class="stat-v">${en.length}</div><div class="stat-l">Enrolled</div><div class="stat-s">${batches.length} batch(es)</div></div><div class="stat green"><div class="stat-v">${done}</div><div class="stat-l">Completed</div></div><div class="stat amber"><div class="stat-v">${en.filter((e) => e.state === 'In Progress').length}</div><div class="stat-l">In progress</div></div><div class="stat"><div class="stat-v">${avg}%</div><div class="stat-l">Avg progress</div></div></div>
-        <div class="bk-filters"><div class="field"><label>Batch</label><select id="es-b"><option value="">All batches</option>${batches.map((b) => `<option value="${esc(b)}" ${b === S.batch ? 'selected' : ''}>${esc(RV.name('batches', b))}</option>`).join('')}</select></div><div class="field"><label>State</label><select id="es-s"><option value="">Any state</option>${['Not Started', 'In Progress', 'Completed'].map((x) => `<option ${x === S.st ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div class="field span2"><label>Search</label><input id="es-q" type="search" placeholder="Learner name or ID…" value="${esc(S.q)}"></div></div>
-        ${rows.length ? `<div class="table-wrap"><table class="tbl dv-tbl"><thead><tr><th>Learner</th><th>Batch</th><th>Enrolled</th><th>Via</th><th>Progress</th><th>Attendance</th><th>Score</th><th>State</th><th></th></tr></thead><tbody>${rows.map((e) => { const st = RV.get('students', e.studentId) || {}; const a = RV.attStats(e.studentId, c.id).pct; return `<tr><td data-label="Learner"><b>${esc(st.name || e.studentId)}</b><small class="sub">${esc(e.studentId)}</small></td><td data-label="Batch">${esc(RV.name('batches', e.batchId))}</td><td data-label="Enrolled">${RV.fmtDate(e.enrolledOn)}</td><td data-label="Via">${UI.badge(e.via === 'Individual' ? 'Individual' : 'Batch', e.via === 'Individual' ? 'violet' : 'blue')}</td><td data-label="Progress"><div class="meter-row">${UI.bar(e.progress || 0)}<b>${e.progress || 0}%</b></div></td><td data-label="Attendance">${a == null ? '—' : a + '%'}</td><td data-label="Score">${e.score == null ? '—' : e.score + '%'}</td><td data-label="State">${UI.badge(e.state)}</td><td data-label="Actions" class="es-act">${canEdit && RV.enrolUi ? `<button class="btn ghost sm" data-prog="${e.id}">Progress</button>` : ''}${canEdit ? `<button class="btn ghost sm" data-un="${e.id}">Unenrol</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : UI.empty('users', en.length ? 'No match' : 'No students enrolled', en.length ? 'Change the filters.' : 'Use “Enrol new student” to add a batch or individual learners.')}`;
+        <div class="bk-filters"><div class="field"><label>Batch</label><select id="es-b"><option value="">All batches</option>${batches.map((b) => `<option value="${esc(b)}" ${b === S.batch ? 'selected' : ''}>${esc(RV.name('batches', b))}</option>`).join('')}</select></div><div class="field"><label>State</label><select id="es-s"><option value="">Any state</option>${['Not Started', 'In Progress', 'Completed'].map((x) => `<option ${x === S.st ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div class="field span2"><label>Search</label><input id="es-q" type="search" placeholder="Student name or ID…" value="${esc(S.q)}"></div></div>
+        ${rows.length ? `<div class="table-wrap"><table class="tbl dv-tbl"><thead><tr><th>Student</th><th>Batch</th><th>Enrolled</th><th>Via</th><th>Progress</th><th>Attendance</th><th>Score</th><th>State</th><th></th></tr></thead><tbody>${rows.map((e) => { const st = RV.get('students', e.studentId) || {}; const a = RV.attStats(e.studentId, c.id).pct; return `<tr><td data-label="Student"><b>${esc(st.name || e.studentId)}</b><small class="sub">${esc(e.studentId)}</small></td><td data-label="Batch">${esc(RV.name('batches', e.batchId))}</td><td data-label="Enrolled">${RV.fmtDate(e.enrolledOn)}</td><td data-label="Via">${UI.badge(e.via === 'Individual' ? 'Individual' : 'Batch', e.via === 'Individual' ? 'violet' : 'blue')}</td><td data-label="Progress"><div class="meter-row">${UI.bar(e.progress || 0)}<b>${e.progress || 0}%</b></div></td><td data-label="Attendance">${a == null ? '—' : a + '%'}</td><td data-label="Score">${e.score == null ? '—' : e.score + '%'}</td><td data-label="State">${UI.badge(e.state)}</td><td data-label="Actions" class="es-act">${canEdit && RV.enrolUi ? `<button class="btn ghost sm" data-prog="${e.id}">Progress</button>` : ''}${canEdit ? `<button class="btn ghost sm" data-un="${e.id}">Unenrol</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : UI.empty('users', en.length ? 'No match' : 'No students enrolled', en.length ? 'Change the filters.' : 'Use “Enrol new student” to add a batch or individual students.')}`;
     };
     host.addEventListener('change', (e) => { if (e.target.id === 'es-b') { S.batch = e.target.value; draw(); } else if (e.target.id === 'es-s') { S.st = e.target.value; draw(); } });
     host.addEventListener('input', (e) => { if (e.target.id === 'es-q') { S.q = e.target.value; const pos = e.target.selectionStart; draw(); const i = RV.$('#es-q', host); i.focus(); i.setSelectionRange(pos, pos); } });
@@ -104,7 +104,7 @@
       const p = e.target.closest('[data-prog]'); if (p) { RV.enrolUi.progress(RV.get('enrollments', p.dataset.prog), () => { draw(); if (dv) dv.refresh(); }); return; }
       const u = e.target.closest('[data-un]'); if (!u) return; const en = RV.get('enrollments', u.dataset.un); if (!en) return;
       if (RV.db.certificates.some((x) => x.enrollmentId === en.id)) return UI.toast('A certificate record exists for this enrollment — it cannot be removed.', 'err');
-      if (await UI.confirm({ title: 'Unenrol learner', text: `Unenrol <b>${esc(RV.name('students', en.studentId))}</b> from <b>${esc(c.name)}</b>? Attendance history is preserved.`, confirm: 'Unenrol', tone: 'danger' })) { RV.db.enrollments.splice(RV.db.enrollments.indexOf(en), 1); RV.audit('enrollment', 'Unenrol', en.studentId + ' ← ' + c.code); RV.save(); draw(); if (dv) dv.refresh(); }
+      if (await UI.confirm({ title: 'Unenrol student', text: `Unenrol <b>${esc(RV.name('students', en.studentId))}</b> from <b>${esc(c.name)}</b>? Attendance history is preserved.`, confirm: 'Unenrol', tone: 'danger' })) { RV.db.enrollments.splice(RV.db.enrollments.indexOf(en), 1); RV.audit('enrollment', 'Unenrol', en.studentId + ' ← ' + c.code); RV.save(); draw(); if (dv) dv.refresh(); }
     });
     draw();
   }
@@ -180,16 +180,18 @@
     const S = { q: '', f: 'all' }; const sid = RV.me().studentId;
     const GR = [['Assessment', 'Assessments', 'shield', 'violet'], ['Assignment', 'Assignments', 'file', 'amber'], ['Quiz', 'Quizzes', 'hash', 'blue']];
     const mine = () => RV.vis.activities().filter((a) => myEnr().some((e) => e.courseId === a.courseId) && a.status !== 'Draft');
-    const stOf = (a) => { const sub = mySub(a, sid); if (!sub) return a.status === 'Closed' ? 'closed' : 'todo'; if (sub.status === 'Result Published') return 'graded'; if (sub.status === 'Returned for Resubmission') return 'todo'; return 'sub'; };
+    /* last day a student can still submit: the due date, plus the late window for assignments */
+    const closeDate = (a) => (a.type === 'Assignment' ? RV.addDays(a.due, a.lateWindowDays || 0) : a.due);
+    const stOf = (a) => { const sub = mySub(a, sid); if (!sub) return a.status === 'Closed' || RV.today() > closeDate(a) ? 'closed' : 'todo'; if (sub.status === 'Result Published') return 'graded'; if (sub.status === 'Returned for Resubmission') return 'todo'; return 'sub'; };
     const draw = () => {
       const all = mine(); const q = S.q.toLowerCase();
       const cnt = { all: all.length, todo: all.filter((a) => stOf(a) === 'todo').length, sub: all.filter((a) => stOf(a) === 'sub').length, graded: all.filter((a) => stOf(a) === 'graded').length };
       const rows = all.filter((a) => (S.f === 'all' || stOf(a) === S.f) && (!q || (a.title + ' ' + myCode(a.courseId) + ' ' + a.type).toLowerCase().includes(q))).sort((x, y) => String(x.due).localeCompare(String(y.due)));
       const card = (a, tone) => { const sub = mySub(a, sid); const st = stOf(a); const over = st === 'todo' && a.due < RV.today();
         const badge = st === 'graded' ? UI.badge('Result ' + sub.score + '/' + a.totalMarks, 'green') : st === 'sub' ? UI.badge(sub.status, UI.tone(sub.status)) : st === 'closed' ? UI.badge('Closed', 'gray') : sub ? UI.badge('Returned', 'amber') : UI.badge(over ? 'Overdue' : 'To do', over ? 'red' : 'blue');
-        const btn = st === 'todo' ? `<button type="button" class="btn primary sm" data-do="start"><span>${sub ? 'Resubmit' : a.type === 'Assignment' ? 'Start assignment' : 'Start ' + a.type.toLowerCase()}</span></button>` : st === 'graded' ? '<button type="button" class="btn primary sm" data-do="result"><span>View result</span></button>' : '';
+        const btn = st === 'todo' ? `<button type="button" class="btn primary sm" data-do="start"><span>${sub ? 'Resubmit' : a.type === 'Assignment' ? 'Start assignment' : 'Start ' + a.type.toLowerCase()}</span></button>` : st === 'graded' ? '<button type="button" class="btn primary sm" data-do="result"><span>View result</span></button>' : st === 'sub' && a.type === 'Assignment' ? '<button type="button" class="btn primary sm" data-do="view"><span>View submission</span></button>' : st === 'closed' ? `<span class="tk-closed">${ic('lock', 14)} Submission closed on ${RV.fmtDate(closeDate(a))}${a.type === 'Assignment' ? ' (late window ended)' : ''}</span>` : '';
         return `<article class="ml-card tk ${tone}" data-a="${esc(a.id)}"><div class="tk-top"><span class="tk-ty">${esc(subtypeText(a) && a.type === 'Assignment' ? subtypeText(a) : a.type)}</span>${badge}</div>
-          <div class="ml-body"><h3>${esc(a.title)}</h3><div class="ml-sub">${esc(myCode(a.courseId))} · ${esc(RV.name('courses', a.courseId))}</div>
+          <div class="ml-body"><h3>${esc(a.title)}</h3><div class="ml-sub">${esc(myCode(a.courseId))} · ${esc(RV.name('courses', a.courseId))}</div>${(st === 'graded' || (st === 'todo' && sub)) && a.type === 'Assignment' && sub.remarks ? `<p class="tk-fb">${ic('chat', 13)} ${esc(sub.remarks.length > 90 ? sub.remarks.slice(0, 90) + '…' : sub.remarks)}</p>` : ''}
           <div class="ml-meta"><span class="${over ? 'tk-over' : ''}">${ic('clock', 14)} Due ${RV.fmtDate(a.due)}</span><span>${ic('award', 14)} ${a.totalMarks} marks · pass ${a.passPct}%</span>${a.durationMin && a.type !== 'Assignment' ? `<span>${ic('clock', 14)} ${a.durationMin} min</span>` : ''}${a.type !== 'Assignment' && a.proctoring && a.proctoring !== 'Off' ? `<span>${ic('shield', 14)} ${esc(a.proctoring)} integrity</span>` : ''}</div>
           <div class="ml-foot">${btn}<button type="button" class="btn ghost sm" data-do="info">Details</button></div></div></article>`; };
       panel.innerHTML = `<div class="ml">
@@ -201,34 +203,36 @@
     draw();
     panel.oninput = (ev) => { if (ev.target.matches('[data-q]')) { S.q = ev.target.value; const pos = ev.target.selectionStart; draw(); const i = RV.$('[data-q]', panel); i.focus(); i.setSelectionRange(pos, pos); } };
     panel.onclick = (ev) => { const ch = ev.target.closest('[data-f]'); if (ch) { S.f = ch.dataset.f; draw(); return; } const d = ev.target.closest('[data-do]'); const card = ev.target.closest('.ml-card'); if (!d || !card) return; const a = RV.get('activities', card.dataset.a);
-      if (d.dataset.do === 'start') attempt(a, { refresh: draw }); else if (d.dataset.do === 'result') feedback(a, mySub(a, sid)); else actDetail(a); };
+      if (d.dataset.do === 'start') attempt(a, { refresh: draw }); else if (d.dataset.do === 'result') (a.type === 'Assignment' ? assignmentView(a) : feedback(a, mySub(a, sid))); else if (d.dataset.do === 'view') assignmentView(a); else actDetail(a); };
   }
   /* student: my results as cards */
   function myResults(panel) {
     const S = { q: '', f: 'all' }; const sid = RV.me().studentId;
     const subs = () => RV.vis.submissions().filter((x) => x.status !== 'Superseded' && x.studentId === sid && RV.get('activities', x.activityId));
     const isG = (x) => x.status === 'Result Published';
+    const isR = (x) => x.status === 'Returned for Resubmission';   /* sent back by the mentor: the student must submit again */
+    const isW = (x) => !isG(x) && !isR(x) && x.status !== 'Void';   /* waiting for the mentor's result */
     const pctOf = (x, a) => Math.round(((x.score || 0) / (a.totalMarks || 1)) * 100);
     const ring = (p, ok) => `<div class="rs-ring ${ok ? 'ok' : 'bad'}" style="--p:${Math.max(0, Math.min(100, p))}"><b>${p}%</b></div>`;
     const draw = () => {
       const all = subs(); const q = S.q.toLowerCase();
       const g = all.filter(isG); const pass = g.filter((x) => pctOf(x, RV.get('activities', x.activityId)) >= RV.get('activities', x.activityId).passPct).length;
       const avg = g.length ? Math.round(g.reduce((t, x) => t + pctOf(x, RV.get('activities', x.activityId)), 0) / g.length) : 0;
-      const cnt = { all: all.length, pend: all.length - g.length, graded: g.length };
-      const rows = all.filter((x) => { const a = RV.get('activities', x.activityId); return (S.f === 'all' || (S.f === 'graded' ? isG(x) : !isG(x))) && (!q || (a.title + ' ' + myCode(a.courseId) + ' ' + a.type).toLowerCase().includes(q)); }).sort((x, y) => String(y.at).localeCompare(String(x.at)));
+      const cnt = { all: all.length, pend: all.filter(isW).length, resub: all.filter(isR).length, graded: g.length };
+      const rows = all.filter((x) => { const a = RV.get('activities', x.activityId); return (S.f === 'all' || (S.f === 'graded' ? isG(x) : S.f === 'resub' ? isR(x) : isW(x))) && (!q || (a.title + ' ' + myCode(a.courseId) + ' ' + a.type).toLowerCase().includes(q)); }).sort((x, y) => String(y.at).localeCompare(String(x.at)));
       panel.innerHTML = `<div class="ml">
-        <div class="dv-stats"><div class="stats">${[S_('Submissions', all.length, 'file', 'blue', 'All attempts'), S_('Awaiting result', cnt.pend, 'clock', 'amber', 'In review'), S_('Passed', pass, 'check', 'green', 'Of ' + g.length + ' graded'), S_('Average score', g.length ? avg + '%' : '—', 'chart', 'violet', 'Published results')].map(UI.stat).join('')}</div></div>
+        <div class="dv-stats"><div class="stats">${[S_('Submissions', all.length, 'file', 'blue', 'All attempts'), S_('Awaiting result', cnt.pend, 'clock', 'amber', 'With the mentor'), S_('Resubmissions', cnt.resub, 'undo', 'red', 'Returned to you'), S_('Passed', pass, 'check', 'green', 'Of ' + g.length + ' graded'), S_('Average score', g.length ? avg + '%' : '—', 'chart', 'violet', 'Published results')].map(UI.stat).join('')}</div></div>
         <div class="ml-bar"><div class="dv-search">${ic('search', 16)}<input type="search" placeholder="Search results…" value="${esc(S.q)}" data-q></div>
-          <div class="ml-chips">${[['all', 'All'], ['graded', 'Graded'], ['pend', 'Awaiting']].map(([k, l]) => `<button type="button" class="chip${S.f === k ? ' on' : ''}" data-f="${k}">${l} <b>${cnt[k]}</b></button>`).join('')}</div></div>
+          <div class="ml-chips">${[['all', 'All'], ['graded', 'Graded'], ['pend', 'Awaiting'], ['resub', 'Resubmissions']].map(([k, l]) => `<button type="button" class="chip${S.f === k ? ' on' : ''}" data-f="${k}">${l} <b>${cnt[k]}</b></button>`).join('')}</div></div>
         ${rows.length ? `<div class="ml-grid">${rows.map((x) => { const a = RV.get('activities', x.activityId); const gr = isG(x); const p = gr ? pctOf(x, a) : 0; const ok = p >= a.passPct; const tone = a.type === 'Assessment' ? 'violet' : a.type === 'Assignment' ? 'amber' : '';
-          return `<article class="ml-card tk rs ${tone}" data-s="${esc(x.id)}"><div class="tk-top"><span class="tk-ty">${esc(a.type)}</span>${gr ? UI.badge(ok ? 'Passed' : 'Below pass mark', ok ? 'green' : 'red') : UI.badge(x.status, UI.tone(x.status))}</div>
-            <div class="ml-body rs-row">${gr ? ring(p, ok) : `<div class="rs-ring wait">${ic('clock', 22)}</div>`}<div class="rs-info"><h3>${esc(a.title)}</h3><div class="ml-sub">${esc(myCode(a.courseId))} · ${esc(RV.name('courses', a.courseId))}</div>
+          return `<article class="ml-card tk rs ${tone}" data-s="${esc(x.id)}"><div class="tk-top"><span class="tk-ty">${esc(a.type)}</span>${gr ? UI.badge(ok ? 'Passed' : 'Below pass mark', ok ? 'green' : 'red') : isR(x) ? UI.badge('Returned', 'amber') : UI.badge(x.status, UI.tone(x.status))}</div>
+            <div class="ml-body rs-row">${gr ? ring(p, ok) : isR(x) ? `<div class="rs-ring bad">${ic('undo', 22)}</div>` : `<div class="rs-ring wait">${ic('clock', 22)}</div>`}<div class="rs-info"><h3>${esc(a.title)}</h3><div class="ml-sub">${esc(myCode(a.courseId))} · ${esc(RV.name('courses', a.courseId))}</div>
             <div class="ml-meta"><span>${ic('award', 14)} ${gr ? x.score + ' / ' + a.totalMarks + ' marks' : a.totalMarks + ' marks'} · pass ${a.passPct}%</span><span>${ic('clock', 14)} ${RV.fmtDate(String(x.at).slice(0, 10))} · attempt ${x.attempt || 1}</span></div></div></div>
-            <div class="ml-foot rs-foot">${gr ? '<button type="button" class="btn primary sm" data-do="fb"><span>View feedback</span></button>' : '<span class="muted rs-note">Result not yet published</span>'}</div></article>`; }).join('')}</div>` : UI.empty(all.length ? 'No matching results' : 'No submissions yet', all.length ? 'Try another search or filter.' : 'Submit a task or exam to see results here.')}</div>`;
+            <div class="ml-foot rs-foot">${gr ? '<button type="button" class="btn primary sm" data-do="fb"><span>View feedback</span></button>' : isR(x) ? `<span class="rs-note">${x.remarks ? esc(x.remarks.length > 60 ? x.remarks.slice(0, 60) + '…' : x.remarks) : 'Returned — please resubmit'}</span><button type="button" class="btn primary sm" data-do="resub"><span>Resubmit</span></button>` : '<span class="muted rs-note">Result not yet published</span>'}</div></article>`; }).join('')}</div>` : UI.empty(all.length ? 'No matching results' : 'No submissions yet', all.length ? 'Try another search or filter.' : 'Submit a task or exam to see results here.')}</div>`;
     };
     draw();
     panel.oninput = (ev) => { if (ev.target.matches('[data-q]')) { S.q = ev.target.value; const pos = ev.target.selectionStart; draw(); const i = RV.$('[data-q]', panel); i.focus(); i.setSelectionRange(pos, pos); } };
-    panel.onclick = (ev) => { const ch = ev.target.closest('[data-f]'); if (ch) { S.f = ch.dataset.f; draw(); return; } const d = ev.target.closest('[data-do]'); const card = ev.target.closest('.ml-card'); if (!d || !card) return; const x = RV.get('submissions', card.dataset.s); feedback(RV.get('activities', x.activityId), x); };
+    panel.onclick = (ev) => { const ch = ev.target.closest('[data-f]'); if (ch) { S.f = ch.dataset.f; draw(); return; } const d = ev.target.closest('[data-do]'); const card = ev.target.closest('.ml-card'); if (!d || !card) return; const x = RV.get('submissions', card.dataset.s); const a = RV.get('activities', x.activityId); if (d.dataset.do === 'resub') return attempt(a, { refresh: draw }); feedback(a, x); };
   }
   function coursesTab(panel) {
     UI.dataView(panel, { mod: 'courses', entity: 'courses', noun: 'course', idPrefix: 'C', idPad: 2, addLabel: 'New course', exportName: 'courses', searchPlaceholder: 'Search course, code, category…',
@@ -241,7 +245,7 @@
         { key: 'enr', label: 'Enrolled', cls: 'num', render: (c) => { const n = RV.db.enrollments.filter((e) => e.courseId === c.id).length; return RV.role() === 'student' ? n : `<button type="button" class="cnt-link" data-ra="stu" title="View enrolled students">${n}</button>`; }, text: (c) => RV.db.enrollments.filter((e) => e.courseId === c.id).length },
         ...(RV.role() === 'student' ? [{ key: 'myp', label: 'My progress', render: (c) => { const e = myEnr().find((x) => x.courseId === c.id); return e ? `<div class="meter-row">${UI.bar(e.progress || 0)}<b>${e.progress || 0}%</b></div>` : '<span class="muted">Not enrolled</span>'; }, text: (c) => { const e = myEnr().find((x) => x.courseId === c.id); return e ? e.progress : ''; } }] : []),
         { key: 'status', label: 'Lifecycle', render: (c) => UI.badge(c.status), text: (c) => c.status }],
-      rowTitle: (c) => c.name, actionMenu: { groups: [['Learning', ['learn']], ['Learners & mentors', ['view', 'enr', 'stu', 'men', 'inv']], ['Course content', ['mod', 'les', 'asg', 'ase', 'qz']], ['Lifecycle', ['pub', 'arc', 'unarc']], ['Manage', ['fee', 'edit', 'delete']]] }, afterSave: (c, isNew, dv) => { if (isNew && RV.can('courses', 'edit') && RV.lessons) { UI.toast('Course created — now add modules and lessons.'); courseEdit(c, dv, 'mods'); } }, openEdit: (c, dv) => courseEdit(c, dv), onOpen: (c) => courseDetail(c), canEditRow: (c) => c.status !== 'Archived',
+      rowTitle: (c) => c.name, actionMenu: { groups: [['Learning', ['learn']], ['Students & mentors', ['view', 'enr', 'stu', 'men', 'inv']], ['Course content', ['mod', 'les', 'asg', 'ase', 'qz']], ['Lifecycle', ['pub', 'arc', 'unarc']], ['Manage', ['fee', 'edit', 'delete']]] }, afterSave: (c, isNew, dv) => { if (isNew && RV.can('courses', 'edit') && RV.lessons) { UI.toast('Course created — now add modules and lessons.'); courseEdit(c, dv, 'mods'); } }, openEdit: (c, dv) => courseEdit(c, dv), onOpen: (c) => courseDetail(c), canEditRow: (c) => c.status !== 'Archived',
       actions: [{ id: 'learn', label: 'Continue learning', icon: 'arrow', tone: 'primary', perm: () => RV.role() === 'student', when: (c) => c.status === 'Published' && !!RV.player && myEnr().some((e) => e.courseId === c.id), run: (c, dv) => RV.player.open(c, () => dv.refresh()) },
         { id: 'enr', label: 'Enrol new student', icon: 'userplus', tone: 'primary', perm: ['enrollment', 'create'], when: (c) => c.status === 'Published', run: (c, dv) => enrolModal(c, () => dv.refresh()) },
         { id: 'stu', label: 'Enrolled students', icon: 'users', perm: () => RV.role() !== 'student', run: (c, dv) => studentsModal(c, dv) },
@@ -268,7 +272,7 @@
     RV.db.qgSeeded = true; RV.db.qgroups = RV.db.qgroups || [];
     RV.uniq(RV.db.questions.map((q) => q.category)).forEach((cat) => { const c = RV.db.courses.find((x) => x.code === cat); RV.db.qgroups.push({ id: nextGid(), title: (c ? c.name : cat) + ' question set', course: cat }); });
     RV.db.questions.forEach((q) => { if (!q.groupId) { const g = RV.db.qgroups.find((x) => x.course === q.category); if (g) q.groupId = g.id; } });
-    RV.db.activities.forEach((a) => { if (!(a.groupIds || []).length && (a.questionIds || []).length) a.groupIds = RV.uniq(a.questionIds.map((id) => (RV.get('questions', id) || {}).groupId).filter(Boolean)); });
+    RV.db.activities.forEach((a) => { if (!(a.groupIds || []).length && (a.questionIds || []).length) a.groupIds = RV.uniq((a.questionIds || []).map((id) => (RV.get('questions', id) || {}).groupId).filter(Boolean)); });
     RV.save();
   }
   const groups = () => { if (!RV.db.qgSeeded) seedGroups(); if (!RV.db.qgMulti) { RV.db.qgMulti = true; RV.db.questions.forEach((q) => { if (!q.groupIds) q.groupIds = q.groupId ? [q.groupId] : []; delete q.groupId; }); RV.save(); }
@@ -337,7 +341,7 @@
     const common = [{ type: 'section', label: type + ' details' }, { key: 'title', label: 'Title', required: true, span: 2 }, { key: 'courseId', label: 'Course', type: 'select', required: true, options: () => RV.opt.courses() }, { key: 'module', label: 'Module', type: 'select', noBlank: true, dependsOn: ['courseId'], options: (v) => moduleOpts(v.courseId) }, { key: 'topic', label: 'Topic / lesson', type: 'select', noBlank: true, dependsOn: ['courseId', 'module'], options: (v) => topicOpts(v.courseId, v.module) }, { key: 'due', label: 'Due / closes on', type: 'date', required: true },
       { key: 'totalMarks', label: 'Total marks', type: 'number', min: 1, required: true }, { key: 'passPct', label: 'Pass percentage', type: 'number', min: 0, max: 100, required: true }, { key: 'desc', label: 'Instructions', type: 'textarea', span: 2 }];
     const qsel = { key: 'groupIds', label: 'Question groups', type: 'multi', span: 2, options: (v) => groups().filter((g) => kindOk(g, type) && (!v.courseId || !g.course || g.course === myCode(v.courseId))).map((g) => ({ v: g.id, l: `${g.title} (${qCount(g)} questions)` })), hint: 'Marks come from the questions in the chosen groups. Add groups under Question groups.' };
-    if (type === 'Assignment') return common.concat([{ type: 'section', label: 'Submission rules' }, { key: 'attachName', label: 'Assignment document (file name)', span: 2, hint: 'The document learners can view — the upload is simulated in this POC.' }, { key: 'subtype', label: 'Assignment type', type: 'multi', span: 2, options: () => ASSIGN_TYPES.map((t) => ({ v: t, l: t })), hint: 'Select one or more types.' }, { key: 'lateWindowDays', label: 'Late submission window (days)', type: 'number', min: 0 }, { key: 'latePenaltyPct', label: 'Lateness mark deduction (%)', type: 'number', min: 0, max: 100 }, { key: 'maxResubmits', label: 'Allowed resubmissions', type: 'number', min: 0, max: 5 }, { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Published', 'Closed'], noBlank: true }]);
+    if (type === 'Assignment') return common.concat([{ type: 'section', label: 'Submission rules' }, { key: 'attachName', label: 'Assignment document (file name)', span: 2, hint: 'The document students can view — the upload is simulated in this POC.' }, { key: 'subtype', label: 'Assignment type', type: 'multi', span: 2, options: () => ASSIGN_TYPES.map((t) => ({ v: t, l: t })), hint: 'Select one or more types.' }, { key: 'lateWindowDays', label: 'Late submission window (days)', type: 'number', min: 0 }, { key: 'latePenaltyPct', label: 'Lateness mark deduction (%)', type: 'number', min: 0, max: 100 }, { key: 'maxResubmits', label: 'Allowed resubmissions', type: 'number', min: 0, max: 5 }, { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Published', 'Closed'], noBlank: true }]);
     if (type === 'Assessment') return common.concat([{ type: 'section', label: 'Exam configuration' }, { key: 'durationMin', label: 'Duration (minutes)', type: 'number', min: 5 }, { key: 'proctoring', label: 'Exam integrity tier', type: 'select', options: ['Off', 'Standard', 'Strict'], noBlank: true, hint: 'Off = practice · Standard = full-screen lock, tab-switch log, copy/paste block · Strict = + screen share, webcam, ID check, face-count' }, { key: 'negMarking', label: 'Negative marking (fraction of marks)', type: 'number', min: 0, max: 1, step: '0.05' }, { key: 'shuffle', type: 'checkbox', label: 'Shuffle', text: 'Shuffle questions & options' }, { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Published', 'Closed'], noBlank: true }, qsel]);
     return common.concat([{ type: 'section', label: 'Quiz configuration' }, { key: 'durationMin', label: 'Duration (minutes)', type: 'number', min: 1 }, { key: 'proctoring', label: 'Exam integrity tier', type: 'select', options: ['Off', 'Standard', 'Strict'], noBlank: true, hint: 'Off = practice · Standard = full-screen lock, tab-switch log, copy/paste block · Strict = + screen share, webcam, ID check, face-count' }, { key: 'shuffle', type: 'checkbox', label: 'Shuffle', text: 'Shuffle questions' }, { key: 'gate', type: 'checkbox', label: 'Gate', text: 'Progression gate — unlocks next module on pass' }, { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Published', 'Closed'], noBlank: true }, qsel]);
   }
@@ -350,12 +354,12 @@
       columns: [{ key: 'title', label: T, sort: (a) => a.title, render: (a) => `<b>${esc(a.title)}</b><small class="sub">${esc(subtypeText(a) || a.type)}${a.gate ? ' · progression gate' : ''}</small>`, text: (a) => a.title }, { key: 'course', label: 'Course', render: (a) => esc(myCode(a.courseId)) }, { key: 'due', label: 'Due', sort: (a) => a.due, render: (a) => RV.fmtDate(a.due) },
         { key: 'marks', label: 'Marks / pass', render: (a) => `${a.totalMarks} · ${a.passPct}%` }]
         .concat(type === 'Assessment' || type === 'Quiz' ? [{ key: 'pr', label: 'Integrity', render: (a) => UI.badge(a.proctoring, a.proctoring === 'Strict' ? 'violet' : a.proctoring === 'Standard' ? 'blue' : 'gray') }] : [])
-        .concat(type !== 'Assignment' ? [{ key: 'q', label: 'Qs', cls: 'num', render: (a) => a.questionIds.length }] : [])
+        .concat(type !== 'Assignment' ? [{ key: 'q', label: 'Qs', cls: 'num', render: (a) => (a.questionIds || []).length }] : [])
         .concat(student ? [{ key: 'my', label: 'My status', render: (a) => { const s = mySub(a, sid); return s ? UI.badge(s.status === 'Result Published' ? `Result ${s.score}/${a.totalMarks}` : s.status, UI.tone(s.status)) : UI.badge(a.status === 'Published' ? 'Not started' : a.status); } }] : [{ key: 'subs', label: 'Submissions', cls: 'num', render: (a) => RV.vis.submissions().filter((s) => s.activityId === a.id).length }])
         .concat([{ key: 'status', label: 'Status', render: (a) => UI.badge(a.status), text: (a) => a.status }]),
       onOpen: (a) => actDetail(a),
-      actions: [{ id: 'start', label: 'Start', icon: 'arrow', tone: 'primary', perm: () => student, when: (a) => { const s = mySub(a, sid); return a.status === 'Published' && (!s || s.status === 'Returned for Resubmission'); }, run: (a, dv) => attempt(a, dv) },
-        { id: 'pub', label: 'Publish', icon: 'check', tone: 'success', perm: 'approve', when: (a) => a.status === 'Draft', run: (a, dv) => { if (a.type !== 'Assignment' && !(a.questionIds || []).length) return UI.toast('Add at least one question before publishing.', 'err'); a.status = 'Published'; RV.audit('courses', 'Published', a.title); RV.save(); UI.toast('Published to enrolled learners.'); dv.refresh(); } },
+      actions: [{ id: 'start', label: 'Start', icon: 'arrow', tone: 'primary', perm: () => student, when: (a) => { const s = mySub(a, sid); return (s && s.status === 'Returned for Resubmission' && a.status !== 'Draft') || (a.status === 'Published' && !s); }, run: (a, dv) => attempt(a, dv) },
+        { id: 'pub', label: 'Publish', icon: 'check', tone: 'success', perm: 'approve', when: (a) => a.status === 'Draft', run: (a, dv) => { if (a.type !== 'Assignment' && !(a.questionIds || []).length) return UI.toast('Add at least one question before publishing.', 'err'); a.status = 'Published'; RV.audit('courses', 'Published', a.title); RV.save(); UI.toast('Published to enrolled students.'); dv.refresh(); } },
         { id: 'close', label: 'Close', icon: 'lock', perm: 'approve', when: (a) => a.status === 'Published', run: (a, dv) => { a.status = 'Closed'; RV.save(); UI.toast('Closed — no new submissions.', 'warn'); dv.refresh(); } },
         { id: 'reopen', label: 'Reopen', icon: 'undo', perm: 'approve', when: (a) => a.status === 'Closed', run: (a, dv) => { a.status = 'Published'; RV.save(); dv.refresh(); } }],
       canEditRow: (a) => a.status !== 'Closed' && isStaff(), beforeDelete: (a) => (RV.db.submissions.some((s) => s.activityId === a.id) ? 'Has submissions — close it instead of deleting.' : ''),
@@ -374,10 +378,11 @@
   }
   function actDetail(a) {
     const qs = (a.questionIds || []).map((id) => RV.get('questions', id)).filter(Boolean); const isS = RV.role() === 'student';
-    UI.modal({ title: esc(a.title), subtitle: `${esc(a.type)} · ${esc(RV.name('courses', a.courseId))}`, size: 'md',
+    const dm = UI.modal({ title: esc(a.title), subtitle: `${esc(a.type)} · ${esc(RV.name('courses', a.courseId))}`, size: 'md',
       body: `${UI.kv([['Module / topic', esc((a.module || 'General') + ' · ' + (a.topic || 'All topics'))], ['Document', a.attachName ? esc(a.attachName) : '—'], ['Due', RV.fmtDate(a.due)], ['Total marks / pass', `${a.totalMarks} / ${a.passPct}%`], ['Duration', a.durationMin ? a.durationMin + ' min' : '—'], ['Integrity tier', a.type !== 'Assignment' ? esc(a.proctoring || 'Off') : 'n/a'], ['Late rule', a.type === 'Assignment' ? `${a.lateWindowDays} day window · −${a.latePenaltyPct}% marks` : '—'], ['Status', UI.badge(a.status)]])}<div class="sec-t">Instructions</div><p>${esc(a.desc)}</p>
       ${a.type !== 'Assignment' ? `<div class="sec-t">Integrity tiers</div><ul class="tier-list"><li class="${a.proctoring === 'Off' ? 'on' : ''}"><b>Off</b> practice mode</li><li class="${a.proctoring === 'Standard' ? 'on' : ''}"><b>Standard</b> full-screen lock · tab-switch logging · copy/paste/right-click/shortcut block · single session</li><li class="${a.proctoring === 'Strict' ? 'on' : ''}"><b>Strict</b> + whole-screen share · webcam recording · ID photo check · face-count detection</li></ul>` : ''}
       ${!isS && qs.length ? `<div class="sec-t">Questions (${qs.length})</div>${questionCards(qs)}` : ''}` });
+    wrapTabs(dm.body, a, 'Details');
   }
 
   /* ---------- question bank ---------- */
@@ -449,7 +454,7 @@
   /* ---------- attempt player ---------- */
   function grade(a, ans) {
     let auto = 0, max = 0; const manual = [];
-    a.questionIds.map((id) => RV.get('questions', id)).filter(Boolean).forEach((q) => {
+    (a.questionIds || []).map((id) => RV.get('questions', id)).filter(Boolean).forEach((q) => {
       max += q.marks; const v = ans[q.id]; if (MANUAL.includes(q.type)) { manual.push(q.id); return; }
       let ok = false;
       if (q.type === 'multiple') ok = (v || []).length > 0 && (v || []).slice().sort().join('|') === q.answer.slice().sort().join('|');
@@ -459,12 +464,145 @@
     return { auto: Math.max(0, auto), max, manual };
   }
   const shuffle = (arr) => arr.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  /* ---------- assignment page (student) ----------
+     Instructions + submission form on the left; status timeline, details and attempt history on the right.
+     Files are simulated in this POC: only the name and size are kept. */
+  const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  const asgStage = (sub) => (!sub || sub.status === 'Returned for Resubmission' ? 0 : sub.status === 'Result Published' ? 3 : sub.status === 'Void' ? -1 : 2);
+  function asgTimeline(sub) {
+    const stage = asgStage(sub); const steps = [sub && sub.status === 'Returned for Resubmission' ? 'Revise & resubmit' : 'Submit work', 'Mentor review', 'Result'];
+    /* stage 0 = not submitted / returned, 2 = with the mentor, 3 = result published */
+    const cls = (i) => (stage === 3 ? 'done' : stage === 2 ? (i === 0 ? 'done' : i === 1 ? 'on' : '') : i === 0 ? 'on' : '');
+    return `<ol class="asg-tl">${steps.map((t, i) => `<li class="${cls(i)}"><i>${i + 1}</i><span>${t}</span></li>`).join('')}</ol>${sub && sub.status === 'Void' ? '<p class="asg-void">This attempt was voided.</p>' : ''}`;
+  }
+  function asgSide(a, s, history, attemptNo, late) {
+    const daysLeft = Math.round((new Date(a.due) - new Date(RV.today())) / 864e5);
+    const dueTxt = daysLeft > 0 ? daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left' : daysLeft === 0 ? 'Due today' : Math.abs(daysLeft) + ' day' + (Math.abs(daysLeft) === 1 ? '' : 's') + ' overdue';
+    const cur = history.find((x) => x.status !== 'Superseded');
+    return `<div class="card"><div class="card-h"><h3>Status</h3></div>${asgTimeline(cur)}</div>
+      <div class="card sp"><div class="card-h"><h3>Details</h3></div><ul class="asg-det">${[['Due', `${RV.fmtDate(a.due)} <small class="${daysLeft < 0 ? 'txt-bad' : 'muted'}">${dueTxt}</small>`], ['Marks', `${a.totalMarks} · pass ${a.passPct}%`], ['Attempt', attemptNo + ' of ' + ((+a.maxResubmits || 0) + 1)], ['Late policy', `${a.lateWindowDays} day(s) allowed, −${a.latePenaltyPct}% marks`]].map((r) => `<li><span>${r[0]}</span><b>${r[1]}</b></li>`).join('')}</ul>${late ? `<div class="late-note">${ic('alert', 15)} Past due — late submission: <b>−${a.latePenaltyPct}%</b> will be applied.</div>` : ''}</div>`;
+  }
+  /* a file chip: name, size, Preview (when the content was kept) and, in the form, a remove button */
+  /* Adds a second tab, "Attempt history", to a student's popup for this task / exam. The popup's existing content becomes the first tab. */
+  function wrapTabs(root, a, label) {
+    const sid = (RV.me() || {}).studentId; if (RV.role() !== 'student' || !sid || !root || root.querySelector('.mt-bar')) return;
+    const hist = RV.db.submissions.filter((x) => x.activityId === a.id && x.studentId === sid).sort((p, q) => q.attempt - p.attempt);
+    const st = (x) => (x.status === 'Superseded' ? UI.badge('Replaced', 'gray') : x.status === 'Returned for Resubmission' ? UI.badge('Returned', 'amber') : UI.badge(x.status));
+    const main = document.createElement('div'); main.className = 'mt-p'; while (root.firstChild) main.appendChild(root.firstChild);
+    const hp = document.createElement('div'); hp.className = 'mt-p'; hp.hidden = true;
+    hp.innerHTML = hist.length ? `<ul class="asg-hist mt-hist">${hist.map((x) => `<li><b>Attempt ${x.attempt}</b><span>${RV.fmtDT(x.at)}</span>${st(x)}${x.late ? ' <span class="badge amber"><i></i>Late</span>' : ''}${x.status === 'Result Published' ? `<em>${x.score}/${a.totalMarks}</em>` : ''}${x.remarks ? `<p class="asg-hist-fb">${esc(x.remarks)}${x.reviewedBy ? ' <small class="muted">— ' + esc(x.reviewedBy) + '</small>' : ''}</p>` : ''}<button type="button" class="btn ghost sm" data-hist="${esc(x.id)}">${ic('eye', 14)} View details</button></li>`).join('')}</ul>` : '<p class="muted">No attempts yet — your attempts will be listed here.</p>';
+    const bar = document.createElement('div'); bar.className = 'tabs mt-bar'; bar.innerHTML = `<button type="button" class="tab on" data-mt="0">${label}</button><button type="button" class="tab" data-mt="1">Attempt history<span class="tab-count${hist.length ? ' on' : ''}">${hist.length || ''}</span></button>`;
+    root.append(bar, main, hp);
+    root.addEventListener('click', (e) => {
+      const tb = e.target.closest('[data-mt]'); if (tb && bar.contains(tb)) { bar.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === tb)); main.hidden = tb.dataset.mt !== '0'; hp.hidden = tb.dataset.mt !== '1'; return; }
+      const hb = e.target.closest('[data-hist]'); if (!hb) return; const x = RV.db.submissions.find((y) => y.id === hb.dataset.hist); if (!x) return;
+      if (a.type === 'Assignment') assignmentView(a, x); else if (x.status === 'Result Published') feedback(a, x); else UI.toast(x.status === 'Superseded' ? 'This attempt was replaced by a later one.' : 'Result not yet published — ' + x.status + '.');
+    });
+  }
+  const fileChip = (f, i, removable) => `<span class="asg-chip">${ic('file', 14)} ${esc(f.name)}${f.size ? ' <small>' + fmtSize(f.size) + '</small>' : ''}${f.dataUrl ? `<button type="button" class="asg-pv" data-pv="${i}">Preview</button>` : ''}${removable ? `<button type="button" data-rmf="${i}" aria-label="Remove">×</button>` : ''}</span>`;
+  /* open the preview for the chip clicked inside `root`; getFiles() returns the list the chip indexes point to */
+  const bindPreview = (root, getFiles) => root.addEventListener('click', (e) => { const b = e.target.closest('[data-pv]'); if (b) previewFile(getFiles()[+b.dataset.pv]); });
+  /* image → picture, PDF → embedded viewer, text → text, anything else → download only */
+  async function previewFile(f) {
+    if (!f || !f.dataUrl) return UI.toast('No preview available for this file.', 'warn');
+    const kind = /^data:image\//.test(f.dataUrl) ? 'img' : /^data:application\/pdf/.test(f.dataUrl) ? 'pdf' : /^data:text\//.test(f.dataUrl) || /\.(txt|md|csv|json)$/i.test(f.name) ? 'txt' : 'none';
+    let inner = '';
+    if (kind === 'img') inner = `<div class="asg-pv-img"><img src="${f.dataUrl}" alt="${esc(f.name)}"></div>`;
+    else if (kind === 'pdf') { const url = URL.createObjectURL(await (await fetch(f.dataUrl)).blob()); inner = `<iframe class="asg-pv-frame" src="${url}" title="${esc(f.name)}"></iframe>`; }
+    else if (kind === 'txt') { const txt = await (await fetch(f.dataUrl)).text(); inner = `<pre class="asg-pv-txt">${esc(txt.slice(0, 20000))}${txt.length > 20000 ? '\n… (first 20,000 characters)' : ''}</pre>`; }
+    else inner = `<div class="asg-pv-none">${ic('file', 40)}<p>This file type can't be previewed in the browser.</p><p class="muted">Download it to open it.</p></div>`;
+    UI.modal({ title: esc(f.name), subtitle: f.size ? fmtSize(f.size) : '', size: 'lg', body: inner, footer: [{ label: 'Close', cls: 'ghost' }, { label: 'Download', cls: 'primary', icon: 'download', close: false, onClick: () => { const a = document.createElement('a'); a.href = f.dataUrl; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); return false; } }] });
+  }
+  const asgContent = (a, sub) => { const an = sub.answers || {}; const files = an.files || (an.file ? [{ name: an.file }] : []);
+    return `${an.text ? `<div class="asg-box">${esc(an.text).replace(/\n/g, '<br>')}</div>` : '<p class="muted">No written response.</p>'}
+      ${files.length ? `<div class="asg-chips">${files.map((f, i) => fileChip(f, i, false)).join('')}</div>` : ''}
+      ${(an.links || []).length ? `<div class="asg-chips">${an.links.map((l) => `<a class="asg-chip" href="${esc(l)}" target="_blank" rel="noopener">${ic('link', 14)} ${esc(l)}</a>`).join('')}</div>` : ''}
+      ${an.note ? `<p class="muted" style="margin-top:8px"><b>Note to mentor:</b> ${esc(an.note)}</p>` : ''}`; };
+
+  /* published result: score, pass / below pass mark, late deduction, mentor feedback */
+  function asgResult(a, sub) {
+    if (sub.status !== 'Result Published') return '';
+    const pct = sub.pct != null ? sub.pct : Math.round((sub.score / a.totalMarks) * 100); const pass = pct >= a.passPct;
+    return `<div class="asg-res ${pass ? 'pass' : 'fail'}"><div class="asg-res-score"><b>${sub.score}<small> / ${a.totalMarks}</small></b><span>${pct}%</span></div>
+      <div class="asg-res-body"><div class="asg-res-h">${UI.badge(pass ? 'Passed' : 'Below pass mark', pass ? 'green' : 'red')}<small class="muted">Result published${sub.publishedOn ? ' on ' + RV.fmtDT(sub.publishedOn) : ''}${sub.reviewedBy ? ' by ' + esc(sub.reviewedBy) : ''} · pass mark ${a.passPct}%</small></div>
+        ${sub.manualMarks != null && sub.late ? `<small class="muted">Marks awarded ${sub.manualMarks} / ${a.totalMarks}, then −${a.latePenaltyPct}% for late submission.</small>` : ''}
+        ${sub.remarks ? `<div class="asg-res-fb"><b>Mentor feedback</b><p>${esc(sub.remarks)}</p></div>` : '<small class="muted">No written feedback.</small>'}</div></div>`;
+  }
+  /* read-only view of a submitted assignment: what was sent, where it stands, mentor feedback */
+  function assignmentView(a, forSub) {
+    const s = RV.myStudent(); if (!s) return;
+    const history = RV.db.submissions.filter((x) => x.activityId === a.id && x.studentId === s.id).sort((p, q) => q.attempt - p.attempt); const sub = forSub || history.find((x) => x.status !== 'Superseded'); if (!sub) return UI.toast('Nothing submitted yet.', 'warn');
+    const mv = UI.modal({ title: esc(a.title), subtitle: `Assignment · ${esc(RV.name('courses', a.courseId))} · attempt ${sub.attempt} · submitted ${RV.fmtDT(sub.at)}`, size: 'xl',
+      body: `${asgResult(a, sub)}<div class="asg"><div class="asg-main"><div class="card"><div class="card-h"><h3>Your submission</h3>${UI.badge(sub.status === 'Superseded' ? 'Replaced by a later attempt' : sub.status, sub.status === 'Superseded' ? 'gray' : undefined)}</div>${asgContent(a, sub)}${sub.late ? `<div class="late-note">${ic('alert', 15)} Submitted late — ${a.latePenaltyPct}% deduction applies.</div>` : ''}</div>
+        ${sub.remarks && sub.status !== 'Result Published' ? `<div class="card sp"><div class="card-h"><h3>Mentor feedback</h3></div><p>${esc(sub.remarks)}</p>${sub.reviewedBy ? `<small class="muted">— ${esc(sub.reviewedBy)}</small>` : ''}</div>` : ''}</div>
+        <aside class="asg-side">${asgSide(a, s, history, sub.attempt, false)}</aside></div>`, footer: [{ label: 'Close', cls: 'ghost' }] });
+    bindPreview(mv.el, () => (sub.answers || {}).files || []); wrapTabs(mv.body, a, 'Submission');
+  }
+
+  const assignmentViewOf = (a, s, sub) => assignmentView(a, sub);
+  /* the submission page: write / attach / link, save a draft, submit */
+  function assignmentPage(a, s, prev, dv, late) {
+    const dkey = a.id + ':' + s.id; RV.db.drafts = RV.db.drafts || {}; const d = RV.db.drafts[dkey] || {};
+    const pa = (prev && prev.status === 'Returned for Resubmission' && !d.savedAt && prev.answers) || {};   /* a returned attempt starts from the previous answer */
+    const st = { text: d.text || pa.text || '', files: (d.files || pa.files || []).slice(), links: (d.links || pa.links || []).slice(), note: d.note || pa.note || '' };
+    const history = RV.db.submissions.filter((x) => x.activityId === a.id && x.studentId === s.id).sort((p, q) => q.attempt - p.attempt); const attemptNo = prev ? prev.attempt + 1 : 1;
+    const returned = prev && prev.status === 'Returned for Resubmission';
+    const m = UI.modal({ title: esc(a.title), subtitle: `Assignment${subtypeText(a) ? ' · ' + esc(subtypeText(a)) : ''} · ${esc(RV.name('courses', a.courseId))} · attempt ${attemptNo}`, size: 'xl', persistent: true,
+      body: `<div class="asg"><div class="asg-main">
+        <div class="card"><div class="card-h"><h3>Instructions</h3></div><p>${esc(a.desc || 'Complete as per the instructions shared in class.')}</p>${a.attachName ? `<div class="asg-chips"><span class="asg-chip">${ic('file', 14)} ${esc(a.attachName)} <small>assignment document</small></span></div>` : ''}</div>
+        ${returned ? `<div class="card asg-ret"><div class="card-h"><h3>${ic('undo', 16)} Returned for resubmission</h3>${UI.badge('Attempt ' + prev.attempt, 'amber')}</div><p class="asg-ret-fb">${esc(prev.remarks || 'Please revise and resubmit.')}</p><small class="muted">${prev.reviewedBy ? 'Returned by ' + esc(prev.reviewedBy) : 'Returned by your mentor'}${prev.returnedAt ? ' on ' + RV.fmtDT(prev.returnedAt) : ''}. Your previous answer is loaded below — update it, then resubmit.</small><div style="margin-top:10px"><button type="button" class="btn ghost sm" data-prevsub>${ic('eye', 14)} View previous submission</button></div></div>` : ''}
+        <div class="card sp"><div class="card-h"><h3>Your submission</h3><small id="as-draft" class="muted">${d.savedAt ? 'Draft saved ' + RV.fmtDT(d.savedAt) : ''}</small></div>
+          <div class="field"><label>Response <small class="muted">(write your answer or notes)</small></label><textarea id="as-text" rows="8" maxlength="5000" placeholder="Write your response here…">${esc(st.text)}</textarea><small class="muted" id="as-count"></small></div>
+          <div class="field"><label>Attach files <small class="muted">(simulated upload — name and size are recorded)</small></label><input type="file" id="as-file" multiple><div class="asg-chips" id="as-files"></div></div>
+          <div class="field"><label>Links <small class="muted">(Drive, GitHub, video…)</small></label><div class="asg-addlink"><input type="url" id="as-link" placeholder="https://…"><button type="button" class="btn ghost sm" data-addlink>${ic('plus', 14)} Add</button></div><div class="asg-chips" id="as-links"></div></div>
+          <div class="field"><label>Note to mentor <small class="muted">(optional)</small></label><input type="text" id="as-note" maxlength="200" value="${esc(st.note)}"></div>
+          <label class="check"><input type="checkbox" id="as-ok"><span>I confirm this is my own work.</span></label><div class="form-error" id="as-err"></div></div>
+      </div><aside class="asg-side">${asgSide(a, s, history, attemptNo, late)}</aside></div>`,
+      footer: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Save draft & exit', cls: 'ghost', close: false, onClick: () => { saveDraft(); return false; } }, { label: late ? 'Submit (late)' : returned ? 'Resubmit' : 'Submit assignment', cls: 'primary', icon: 'send', close: false, onClick: () => { submit(); return false; } }] });
+    const q = (sel) => RV.$(sel, m.body);
+    const drawLists = () => {
+      q('#as-files').innerHTML = st.files.map((f, i) => fileChip(f, i, true)).join('');
+      q('#as-links').innerHTML = st.links.map((l, i) => `<span class="asg-chip">${ic('link', 14)} ${esc(l)}<button type="button" data-rml="${i}" aria-label="Remove">×</button></span>`).join('');
+      q('#as-count').textContent = q('#as-text').value.length + ' / 5000';
+    };
+    const read = () => { st.text = q('#as-text').value; st.note = q('#as-note').value; };
+    const err = (msg) => { const e = q('#as-err'); e.textContent = msg; e.classList.add('on'); UI.toast(msg, 'err'); };
+    function saveDraft() { read(); RV.db.drafts[dkey] = { text: st.text, files: st.files, links: st.links, note: st.note, savedAt: RV.stamp() }; RV.audit('courses', 'Draft saved', `${s.name} (${s.id}) · ${a.title}`); RV.save(); m.close(); UI.toast('Draft saved — open the assignment again to continue.'); }
+    function submit() {
+      read(); if (!st.text.trim() && !st.files.length && !st.links.length) return err('Add a written response, a file or a link before submitting.');
+      if (!q('#as-ok').checked) return err('Please confirm this is your own work.');
+      if (prev) prev.status = 'Superseded';
+      const sub = { id: RV.uid('SUB', 3), activityId: a.id, studentId: s.id, at: RV.stamp(), attempt: attemptNo, autoRaw: 0, maxRaw: 0, manualPending: ['text'], manual: {}, flags: [], remarks: '', late: !!late, autoSubmitted: false, score: null, pct: null, status: 'Pending Mentor Review',
+        answers: { text: st.text.trim(), files: st.files, file: (st.files[0] || {}).name || '', links: st.links, note: st.note.trim() } };
+      RV.db.submissions.push(sub); delete RV.db.drafts[dkey];
+      RV.notify('task_submitted', { roles: ['mentor', 'admin'], batchId: s.batchId, title: 'Assignment submitted', text: `${s.name} submitted ${a.title}${late ? ' (late)' : ''}`, link: '#/submissions' });
+      RV.feed('enrollment', `${s.name} submitted ${a.title}`, { roles: ['admin', 'mentor', 'student', 'institute'], studentId: s.id, batchId: s.batchId, instituteId: s.instituteId });
+      RV.audit('courses', 'Assignment submitted', `${s.name} (${s.id}) · ${a.title} · attempt ${attemptNo}${late ? ' · late' : ''} · ${st.files.length} file(s), ${st.links.length} link(s)`); RV.save();
+      m.close(); UI.toast('Assignment submitted — your mentor will review it.'); if (dv && dv.refresh) dv.refresh();
+    }
+    m.body.addEventListener('input', (e) => { if (e.target.id === 'as-text') q('#as-count').textContent = e.target.value.length + ' / 5000'; });
+    /* the file's content is kept (so it can be previewed) when it is 1 MB or less; bigger files keep only the name and size */
+    m.body.addEventListener('change', (e) => { if (e.target.id === 'as-file') { [...e.target.files].forEach((f) => { if (f.size > 10485760) return UI.toast(f.name + ' is over 10 MB.', 'err'); const item = { name: f.name, size: f.size }; st.files.push(item); if (f.size > 1048576) { UI.toast(f.name + ' is over 1 MB — it will be sent without a preview.', 'warn'); drawLists(); return; } const rd = new FileReader(); rd.onload = () => { item.dataUrl = rd.result; drawLists(); }; rd.readAsDataURL(f); }); e.target.value = ''; drawLists(); } });
+    bindPreview(m.body, () => st.files); wrapTabs(m.body, a, 'Submission');
+    m.body.addEventListener('click', (e) => {
+      const rf = e.target.closest('[data-rmf]'); if (rf) { st.files.splice(+rf.dataset.rmf, 1); drawLists(); return; }
+      const rl = e.target.closest('[data-rml]'); if (rl) { st.links.splice(+rl.dataset.rml, 1); drawLists(); return; }
+      if (e.target.closest('[data-prevsub]')) { assignmentViewOf(a, s, prev); return; }
+      if (e.target.closest('[data-addlink]')) { const i = q('#as-link'); const v = i.value.trim(); if (!/^https?:\/\/\S+\.\S+/i.test(v)) return UI.toast('Enter a full link starting with http:// or https://', 'err'); st.links.push(v); i.value = ''; drawLists(); }
+    });
+    drawLists(); if (d.savedAt) UI.toast('Draft restored.');
+  }
+
   function attempt(a, dv) {
     const s = RV.myStudent(); if (!s) return;
-    const prev = mySub(a, s.id); const late = RV.today() > a.due;
+    const prev = mySub(a, s.id);
+    /* A mentor-returned attempt is a fresh chance: the deadline and the resubmit limit no longer block it, and no late penalty applies. */
+    const returned = !!prev && prev.status === 'Returned for Resubmission';
+    const late = !returned && RV.today() > a.due;
     if (late && a.type !== 'Assignment') return UI.toast('This ' + a.type.toLowerCase() + ' closed on ' + RV.fmtDate(a.due) + '.', 'err');
     if (late && a.type === 'Assignment' && RV.today() > RV.addDays(a.due, a.lateWindowDays)) return UI.toast('The late-submission window for this assignment has closed.', 'err');
-    if (prev && prev.attempt > a.maxResubmits) return UI.toast('No resubmissions left.', 'err');
+    if (prev && !returned && prev.attempt > a.maxResubmits) return UI.toast('No resubmissions left.', 'err');
+    if (a.type === 'Assignment') return assignmentPage(a, s, prev, dv, late);
     const tier = a.type !== 'Assignment' ? a.proctoring || 'Off' : 'Off';
     if (tier === 'Off') return player(a, s, prev, dv, late, tier);
     UI.modal({ title: 'Pre-flight check — ' + esc(a.title), subtitle: `${tier} integrity tier`, size: 'md', persistent: true,
@@ -475,8 +613,11 @@
       footer: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Begin exam', cls: 'primary', icon: 'arrow', close: false, onClick: (api) => { if (RV.$$('.pf', api.el).some((c) => !c.checked)) { UI.toast('Complete every pre-flight check first.', 'err'); return false; } api.close(); player(a, s, prev, dv, late, tier); return false; } }] });
   }
   function player(a, s, prev, dv, late, tier) {
-    const qs = a.questionIds.map((id) => RV.get('questions', id)).filter(Boolean); const su = a.setup || {}; const picked = su.count > 0 && su.count < qs.length ? shuffle(qs).slice(0, su.count) : qs; const list = a.shuffle || su.random ? shuffle(picked) : picked; const flags = []; let secs = (su.perQ > 0 ? Math.round(su.perQ * list.length * 60) : (a.durationMin || 0) * 60); let timer, submitted = false;
+    const qs = (a.questionIds || []).map((id) => RV.get('questions', id)).filter(Boolean); const su = a.setup || {}; const picked = su.count > 0 && su.count < qs.length ? shuffle(qs).slice(0, su.count) : qs; const list = a.shuffle || su.random ? shuffle(picked) : picked; const flags = []; let secs = (su.perQ > 0 ? Math.round(su.perQ * list.length * 60) : (a.durationMin || 0) * 60); let timer, submitted = false;
     const maxV = RV.db.settings.maxViolations; const guard = tier !== 'Off';
+    /* Drafts: answers typed so far are kept per student + activity. Proctored exams must be finished in one sitting, so they have no draft. */
+    const dkey = a.id + ':' + s.id; RV.db.drafts = RV.db.drafts || {}; const draft = guard ? null : RV.db.drafts[dkey];
+    if (draft && draft.secs > 0) secs = draft.secs;
     const qHtml = list.map((q, i) => {
       const opts = a.shuffle ? shuffle(q.options) : q.options; let inp = '';
       if (q.type === 'single' || q.type === 'truefalse') inp = opts.map((o) => `<label class="opt"><input type="radio" name="q_${q.id}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
@@ -490,8 +631,24 @@
     const m = UI.modal({ title: esc(a.title), subtitle: `${esc(a.type)} · ${a.totalMarks} marks · pass ${a.passPct}%${prev ? ' · attempt ' + (prev.attempt + 1) : ''}`, size: 'xl', persistent: true,
       body: `<div class="player"><div class="p-main">${a.type === 'Assignment' ? assignBody : qHtml}</div><aside class="p-side"><div class="p-timer ${secs ? '' : 'hide'}"><small>Time left</small><b id="p-t">--:--</b></div><div class="p-tier">${UI.badge(tier === 'Off' ? 'No proctoring' : tier + ' integrity', tier === 'Strict' ? 'violet' : tier === 'Standard' ? 'blue' : 'gray')}</div>
         ${guard ? `<div class="p-viol"><small>Integrity flags</small><b id="p-vc">0 / ${maxV}</b><ul id="p-vl"></ul></div><div class="p-sim"><small>Demo: simulate a violation</small><button class="btn ghost sm" data-sim="Tab switch|Left the exam tab">${ic('monitor', 13)} Tab switch</button>${tier === 'Strict' ? `<button class="btn ghost sm" data-sim="Face not detected|No face in webcam frame">${ic('camera', 13)} No face</button><button class="btn ghost sm" data-sim="Multiple faces|2 faces detected in frame">${ic('users', 13)} 2 faces</button>` : ''}</div>` : '<p class="muted" style="font-size:12.5px">Practice / take-home mode — no proctoring.</p>'}</aside></div>`,
-      footer: [{ label: 'Save draft & exit', cls: 'ghost', onClick: () => { teardown(); } }, { label: late && a.type === 'Assignment' ? 'Submit (late)' : 'Submit', cls: 'primary', icon: 'send', close: false, onClick: () => { finish(false); return false; } }],
+      footer: (guard ? [] : [{ label: 'Save draft & exit', cls: 'ghost', close: false, onClick: () => { saveDraft(); return false; } }]).concat([ { label: late && a.type === 'Assignment' ? 'Submit (late)' : 'Submit', cls: 'primary', icon: 'send', close: false, onClick: () => { finish(false); return false; } }]),
       onClose: () => teardown() });
+    /* read every answer on screen: { text, file } for an assignment, { questionId: answer } otherwise */
+    const collect = () => {
+      const body = m.body; const ans = {};
+      if (a.type === 'Assignment') { ans.text = (RV.$('[name=a_text]', body) || {}).value || ''; const f = RV.$('[name=a_file]', body); ans.file = f && f.files[0] ? f.files[0].name : ''; return ans; }
+      list.forEach((q) => { const els = RV.$$(`[name="q_${q.id}"]`, body); if (q.type === 'multiple') ans[q.id] = els.filter((e) => e.checked).map((e) => e.value); else if (q.type === 'single' || q.type === 'truefalse') { const c = els.find((e) => e.checked); ans[q.id] = c ? c.value : ''; } else if (q.type === 'file') ans[q.id] = els[0] && els[0].files[0] ? els[0].files[0].name : ''; else ans[q.id] = els[0] ? els[0].value : ''; });
+      return ans;
+    };
+    function saveDraft() {
+      const ans = collect(); RV.db.drafts[dkey] = { answers: ans, secs, savedAt: RV.stamp() };
+      RV.audit('courses', 'Draft saved', `${s.name} (${s.id}) · ${a.title}`); RV.save(); teardown(); submitted = true; m.close(); UI.toast('Draft saved — open the activity again to continue.');
+    }
+    if (draft) {
+      list.forEach((q) => { const v = draft.answers[q.id]; if (v == null || v === '') return; RV.$$(`[name="q_${q.id}"]`, m.body).forEach((e) => { if (e.type === 'radio') e.checked = e.value === v; else if (e.type === 'checkbox') e.checked = (v || []).includes(e.value); else if (e.type !== 'file') e.value = v; }); });
+      const at = RV.$('[name=a_text]', m.body); if (at && draft.answers.text) at.value = draft.answers.text;
+      UI.toast('Draft restored from ' + RV.fmtDT(draft.savedAt) + '.');
+    }
     const flag = (type, detail) => {
       if (submitted) return; flags.push({ at: RV.stamp(), type, detail }); const vl = RV.$('#p-vl', m.el); if (vl) { vl.innerHTML += `<li>${esc(type)}<small>${new Date().toLocaleTimeString()}</small></li>`; RV.$('#p-vc', m.el).textContent = `${flags.length} / ${maxV}`; RV.$('.p-viol', m.el).classList.add('hot'); }
       UI.toast(`Integrity flag: ${type}. ${Math.max(0, maxV - flags.length)} left before auto-submit.`, 'warn'); if (flags.length >= maxV) { UI.toast('Violation limit reached — auto-submitting.', 'err'); finish(true); }
@@ -499,22 +656,22 @@
     const onVis = () => { if (document.hidden) flag('Tab switch', 'Page hidden / tab changed'); };
     const block = (e) => { if (e.type === 'keydown' && !(e.ctrlKey || e.metaKey || e.key === 'F12' || e.key === 'PrintScreen')) return; e.preventDefault(); flag('Shortcut blocked', e.type === 'keydown' ? 'Key combo ' + (e.ctrlKey ? 'Ctrl+' : '') + e.key : e.type + ' blocked'); };
     const evs = ['copy', 'cut', 'paste', 'contextmenu', 'keydown'];
+    wrapTabs(m.body, a, a.type === 'Quiz' ? 'Quiz' : 'Assessment');   /* second tab: this student's earlier attempts */
     if (guard) { document.addEventListener('visibilitychange', onVis); evs.forEach((x) => m.el.addEventListener(x, block, true)); }
     m.el.addEventListener('click', (e) => { const b = e.target.closest('[data-sim]'); if (b) { const [t, d] = b.dataset.sim.split('|'); flag(t, d); } });
     function teardown() { clearInterval(timer); document.removeEventListener('visibilitychange', onVis); }
     const tick = () => { const t = RV.$('#p-t', m.el); if (!t) return; t.textContent = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0'); t.parentElement.classList.toggle('low', secs < 60); if (secs-- <= 0) { UI.toast('Time is up — auto-submitting.', 'warn'); finish(true); } };
     if (secs) { tick(); timer = setInterval(tick, 1000); }
     function finish(auto) {
-      if (submitted) return; submitted = true; teardown(); const body = m.body; const ans = {};
-      if (a.type === 'Assignment') { ans.text = (RV.$('[name=a_text]', body) || {}).value || ''; const f = RV.$('[name=a_file]', body); ans.file = f && f.files[0] ? f.files[0].name : ''; if (!ans.text && !ans.file) { submitted = false; if (secs) timer = setInterval(tick, 1000); return UI.toast('Add a response or attach a file before submitting.', 'err'); } }
-      else list.forEach((q) => { const els = RV.$$(`[name="q_${q.id}"]`, body); if (q.type === 'multiple') ans[q.id] = els.filter((e) => e.checked).map((e) => e.value); else if (q.type === 'single' || q.type === 'truefalse') { const c = els.find((e) => e.checked); ans[q.id] = c ? c.value : ''; } else if (q.type === 'file') ans[q.id] = els[0] && els[0].files[0] ? els[0].files[0].name : ''; else ans[q.id] = els[0] ? els[0].value : ''; });
+      if (submitted) return; submitted = true; teardown(); const ans = collect();
+      if (a.type === 'Assignment') { if (!ans.text && !ans.file) { submitted = false; if (secs) timer = setInterval(tick, 1000); return UI.toast('Add a response or attach a file before submitting.', 'err'); } }
       const g = a.type === 'Assignment' ? { auto: 0, max: 0, manual: ['text'] } : grade(a, ans);
       if (prev) prev.status = 'Superseded';
       const sub = { id: RV.uid('SUB', 3), activityId: a.id, studentId: s.id, at: RV.stamp(), attempt: prev ? prev.attempt + 1 : 1, autoRaw: g.auto, maxRaw: g.max, manualPending: g.manual, manual: {}, flags, answers: ans, remarks: '', late: late && a.type === 'Assignment', autoSubmitted: !!auto && flags.length >= maxV, score: null, pct: null };
       if (flags.length) sub.status = 'Flagged – Mentor Review'; else if (g.manual.length) sub.status = 'Pending Mentor Review';
       else { publish(a, sub); }
       if (!sub.status) sub.status = 'Result Published';
-      RV.db.submissions.push(sub);
+      RV.db.submissions.push(sub); delete RV.db.drafts[dkey];
       if (flags.length) RV.notify('exam_flag', { roles: ['mentor', 'admin'], batchId: s.batchId, title: 'Exam integrity flags raised', text: `${s.name}: ${flags.length} flag(s) on ${a.title}`, link: '#/courses' });
       RV.feed('enrollment', `${s.name} submitted ${a.title}${flags.length ? ' (' + flags.length + ' integrity flag' + (flags.length > 1 ? 's' : '') + ')' : ''}`, { roles: ['admin', 'mentor', 'student', 'institute'], studentId: s.id, batchId: s.batchId, instituteId: s.instituteId });
       RV.audit('courses', 'Submission', `${s.id} → ${a.title} (${sub.status})`); RV.save(); m.close(); dv && dv.refresh();
@@ -535,52 +692,77 @@
     RV.notify('task_due', { roles: ['student'], studentId: sub.studentId, title: 'Result published', text: `${a.title}: ${sub.score}/${a.totalMarks} (${pct >= a.passPct ? 'passed' : 'below pass mark'})`, link: '#/courses' });
   }
   function feedback(a, sub) {
-    const qs = a.questionIds.map((id) => RV.get('questions', id)).filter(Boolean);
-    UI.modal({ title: 'Result — ' + esc(a.title), size: 'md', body: `<div class="result-hero ${sub.pct >= a.passPct ? 'pass' : 'fail'}"><div class="rh-score">${sub.score}<small>/ ${a.totalMarks}</small></div><div><b>${sub.pct >= a.passPct ? 'Passed' : 'Below pass mark'}</b><span>${sub.pct}% · pass at ${a.passPct}%${sub.late ? ' · late penalty applied' : ''}${sub.progressUpdated ? ' · next module unlocked, progress updated' : ''}</span></div></div>
+    const qs = (a.questionIds || []).map((id) => RV.get('questions', id)).filter(Boolean);
+    const fm = UI.modal({ title: 'Result — ' + esc(a.title), size: 'md', body: `<div class="result-hero ${sub.pct >= a.passPct ? 'pass' : 'fail'}"><div class="rh-score">${sub.score}<small>/ ${a.totalMarks}</small></div><div><b>${sub.pct >= a.passPct ? 'Passed' : 'Below pass mark'}</b><span>${sub.pct}% · pass at ${a.passPct}%${sub.late ? ' · late penalty applied' : ''}${sub.progressUpdated ? ' · next module unlocked, progress updated' : ''}</span></div></div>
       ${qs.length && sub.answers ? `<div class="sec-t">Answer feedback</div>${qs.map((q) => { const v = sub.answers[q.id]; const mine = Array.isArray(v) ? v.join(', ') : v; const corr = Array.isArray(q.answer) ? q.answer.join(', ') : q.answer; const man = MANUAL.includes(q.type); const ok = !man && String(mine).toLowerCase() === String(corr).toLowerCase(); return `<div class="fb ${man ? '' : ok ? 'ok' : 'bad'}"><p>${esc(q.text)}</p><small>Your answer: <b>${esc(mine || '—')}</b>${man ? ' · graded by mentor' : ok ? '' : ` · Correct: <b>${esc(corr)}</b>`}</small></div>`; }).join('')}` : ''}${sub.remarks ? `<div class="sec-t">Mentor remarks</div><p>${esc(sub.remarks)}</p>` : ''}` });
+    wrapTabs(fm.body, a, 'Result');
   }
 
   /* ---------- evaluation / proctoring review ---------- */
+  /* the red number on the 'Evaluation & proctoring' tab is drawn once, so redraw it after a decision */
+  function refreshEvalCount() {
+    const el = document.querySelector('[data-tc="eval"]'); if (!el) return;
+    const n = RV.vis.submissions().filter((x) => /Review/.test(x.status)).length; el.textContent = n || ''; el.classList.toggle('on', !!n);
+  }
   function review(sub, dv) {
-    const a = RV.get('activities', sub.activityId); const s = RV.get('students', sub.studentId); const qs = a.questionIds.map((id) => RV.get('questions', id)).filter(Boolean);
-    const manualQs = qs.filter((q) => MANUAL.includes(q.type)); const canAct = RV.can('courses', 'approve') && /Review/.test(sub.status); const hasAns = sub.answers && Object.keys(sub.answers).length && qs.length;
+    const a = RV.get('activities', sub.activityId); const s = RV.get('students', sub.studentId); const qs = (a.questionIds || []).map((id) => RV.get('questions', id)).filter(Boolean);
+    const manualQs = qs.filter((q) => MANUAL.includes(q.type)); const canAct = RV.can('courses', 'approve') && /Review/.test(sub.status); const canReopen = RV.can('courses', 'approve') && sub.status === 'Void'; const isAsg = a.type === 'Assignment'; const hasAns = sub.answers && Object.keys(sub.answers).length && qs.length;
     const m = UI.modal({ title: `Review — ${esc(s.name)}`, subtitle: `${esc(a.title)} · attempt ${sub.attempt} · ${RV.fmtDT(sub.at)}`, size: 'xl', persistent: true,
       body: `${UI.flow(STEPS, STAGE[sub.status] != null ? STAGE[sub.status] : 4, 'Unified evaluation pipeline')}
       <div class="grid g-main"><div>
-        ${sub.flags.length ? `<div class="card flagcard"><div class="card-h"><h3>${ic('flag', 18)} Proctoring timeline <span class="badge red"><i></i>${sub.flags.length} flag(s)</span></h3></div><small class="muted">Mandatory human review — flags never auto-fail a learner.</small><ul class="timeline" style="margin-top:12px">${sub.flags.map((f) => `<li class="bad"><b>${esc(f.type)}</b><span>${esc(f.detail)}</span><small>${RV.fmtDT(f.at)}</small></li>`).join('')}</ul>${sub.autoSubmitted ? `<div class="late-note">${ic('alert', 15)} Session was auto-submitted after reaching the violation limit.</div>` : ''}</div>` : `<div class="card"><p class="muted">${ic('check', 16)} No integrity flags raised in this attempt.</p></div>`}
+        ${sub.flags.length ? `<div class="card flagcard"><div class="card-h"><h3>${ic('flag', 18)} Proctoring timeline <span class="badge red"><i></i>${sub.flags.length} flag(s)</span></h3></div><small class="muted">Mandatory human review — flags never auto-fail a student.</small><ul class="timeline" style="margin-top:12px">${sub.flags.map((f) => `<li class="bad"><b>${esc(f.type)}</b><span>${esc(f.detail)}</span><small>${RV.fmtDT(f.at)}</small></li>`).join('')}</ul>${sub.autoSubmitted ? `<div class="late-note">${ic('alert', 15)} Session was auto-submitted after reaching the violation limit.</div>` : ''}</div>` : isAsg ? '' : `<div class="card"><p class="muted">${ic('check', 16)} No integrity flags raised in this attempt.</p></div>`}
         ${hasAns ? `<div class="card sp"><div class="card-h"><h3>Answers</h3><small>Auto: ${(sub.autoRaw || 0).toFixed(1)} / ${sub.maxRaw || 0}</small></div>${qs.map((q) => { const v = sub.answers[q.id]; const mine = Array.isArray(v) ? v.join(', ') : v; const corr = Array.isArray(q.answer) ? q.answer.join(', ') : q.answer; const man = MANUAL.includes(q.type); const ok = !man && String(mine || '').toLowerCase() === String(corr).toLowerCase();
           return `<div class="fb ${man ? '' : ok ? 'ok' : 'bad'}"><p>${esc(q.text)} <span class="pill">${q.marks} mk</span></p><small>Answer: <b>${esc(mine || '—')}</b>${man ? '' : ok ? ' ✓' : ` · expected <b>${esc(corr)}</b>`}</small>${man && canAct ? `<div class="mark-in">Marks <input type="number" min="0" max="${q.marks}" step="0.5" data-mq="${q.id}" value="${(sub.manual && sub.manual[q.id]) != null ? sub.manual[q.id] : ''}"> / ${q.marks}</div>` : ''}</div>`; }).join('')}</div>`
-          : `<div class="card sp"><div class="card-h"><h3>Submission</h3></div>${sub.answers && sub.answers.text ? `<p>${esc(sub.answers.text)}</p>` : '<p class="muted">Learner response on file.</p>'}${sub.answers && sub.answers.file ? `<p>${ic('file', 14)} ${esc(sub.answers.file)}</p>` : ''}${sub.late ? `<div class="late-note">${ic('alert', 15)} Submitted late — ${a.latePenaltyPct}% deduction applies.</div>` : ''}${canAct ? `<div class="mark-in" style="margin-top:12px">Final marks <input type="number" min="0" max="${a.totalMarks}" id="rv-final" value="${sub.autoScore || ''}"> / ${a.totalMarks}</div>` : ''}</div>`}
-      </div><div><div class="card"><div class="card-h"><h3>Learner</h3></div>${UI.person(s.name, s.id + ' · ' + RV.name('batches', s.batchId), 44)}${UI.kv([['Integrity tier', esc(a.proctoring)], ['Status', UI.badge(sub.status)], ['Score', sub.score != null ? `${sub.score}/${a.totalMarks} (${sub.pct != null ? sub.pct : Math.round((sub.score / a.totalMarks) * 100)}%)` : 'Pending']])}</div>
-        ${canAct ? `<div class="card sp"><div class="card-h"><h3>Decision</h3></div><div class="field"><label>Remarks to learner</label><textarea id="rv-rem" rows="3" placeholder="Feedback, or the reason for returning…">${esc(sub.remarks)}</textarea></div><div class="form-error" id="rv-err"></div></div>` : sub.remarks ? `<div class="card sp"><b>Mentor remarks</b><p>${esc(sub.remarks)}</p></div>` : ''}</div></div>`,
-      footer: canAct ? [{ label: 'Close', cls: 'ghost' }, { label: 'Void attempt', cls: 'soft-danger', close: false, onClick: () => { decide('Void'); return false; } }, { label: 'Return for resubmission', cls: 'ghost', icon: 'undo', close: false, onClick: () => { decide('Return'); return false; } }, { label: 'Accept & publish result', cls: 'success', icon: 'check', close: false, onClick: () => { decide('Accept'); return false; } }] : [{ label: 'Close', cls: 'ghost' }] });
+          : isAsg ? `<div class="card sp"><div class="card-h"><h3>Submission</h3>${UI.badge(sub.status)}</div>${asgContent(a, sub)}${sub.late ? `<div class="late-note">${ic('alert', 15)} Submitted late — ${a.latePenaltyPct}% deduction applies.</div>` : ''}</div>
+            ${canAct ? `<div class="card sp"><div class="card-h"><h3>Grading</h3></div><div class="mark-in">Marks <input type="number" min="0" max="${a.totalMarks}" step="0.5" id="rv-final" value="${sub.manualMarks != null ? sub.manualMarks : ''}"> / ${a.totalMarks}</div><div class="asg-prev" id="rv-prev"></div></div>` : ''}`
+          : `<div class="card sp"><div class="card-h"><h3>Submission</h3></div>${sub.answers && sub.answers.text ? `<p>${esc(sub.answers.text)}</p>` : '<p class="muted">Student response on file.</p>'}${sub.answers && sub.answers.files && sub.answers.files.length ? `<p>${sub.answers.files.map((f) => ic('file', 14) + ' ' + esc(f.name) + (f.size ? ' <small class="muted">' + fmtSize(f.size) + '</small>' : '')).join('<br>')}</p>` : sub.answers && sub.answers.file ? `<p>${ic('file', 14)} ${esc(sub.answers.file)}</p>` : ''}${sub.answers && (sub.answers.links || []).length ? `<p>${sub.answers.links.map((l) => ic('link', 14) + ' <a href="' + esc(l) + '" target="_blank" rel="noopener">' + esc(l) + '</a>').join('<br>')}</p>` : ''}${sub.answers && sub.answers.note ? `<p class="muted"><b>Note:</b> ${esc(sub.answers.note)}</p>` : ''}${sub.late ? `<div class="late-note">${ic('alert', 15)} Submitted late — ${a.latePenaltyPct}% deduction applies.</div>` : ''}${canAct ? `<div class="mark-in" style="margin-top:12px">Final marks <input type="number" min="0" max="${a.totalMarks}" id="rv-final" value="${sub.autoScore || ''}"> / ${a.totalMarks}</div>` : ''}</div>`}
+      </div><div><div class="card"><div class="card-h"><h3>Student</h3></div>${UI.person(s.name, s.id + ' · ' + RV.name('batches', s.batchId), 44)}${UI.kv([isAsg ? ['Attempt', sub.attempt + (sub.late ? ' · late' : '')] : ['Integrity tier', esc(a.proctoring)], ['Status', UI.badge(sub.status)], ['Score', sub.score != null ? `${sub.score}/${a.totalMarks} (${sub.pct != null ? sub.pct : Math.round((sub.score / a.totalMarks) * 100)}%)` : 'Pending']])}</div>
+        ${canAct || canReopen ? `<div class="card sp"><div class="card-h"><h3>${canReopen ? 'Allow retake' : 'Decision'}</h3></div><div class="field"><label>${isAsg ? 'Feedback to student' : 'Remarks to student'}</label><textarea id="rv-rem" rows="3" placeholder="Feedback, or the reason for returning…">${esc(sub.remarks)}</textarea></div><div class="form-error" id="rv-err"></div></div>` : sub.remarks ? `<div class="card sp"><b>Mentor remarks</b><p>${esc(sub.remarks)}</p></div>` : ''}</div></div>`,
+      footer: canAct ? [{ label: 'Close', cls: 'ghost' }, { label: 'Void attempt', cls: 'soft-danger', close: false, onClick: () => { decide('Void'); return false; } }, { label: 'Return for resubmission', cls: 'ghost', icon: 'undo', close: false, onClick: () => { decide('Return'); return false; } }, { label: isAsg ? 'Publish result' : 'Accept & publish result', cls: 'success', icon: 'check', close: false, onClick: () => { decide('Accept'); return false; } }] : canReopen ? [{ label: 'Close', cls: 'ghost' }, { label: 'Allow retake', cls: 'primary', icon: 'undo', close: false, onClick: () => { decide('Reopen'); return false; } }] : [{ label: 'Close', cls: 'ghost' }] });
+    bindPreview(m.el, () => (sub.answers || {}).files || []);
+    /* live preview of the final score: marks, then the late deduction, then pass / below pass mark */
+    const prevBox = RV.$('#rv-prev', m.el);
+    if (prevBox) {
+      const upd = () => { const v = RV.$('#rv-final', m.el).value; if (v === '') { prevBox.innerHTML = '<small class="muted">Enter the marks to see the final score.</small>'; return; }
+        const marks = Math.min(a.totalMarks, Math.max(0, +v || 0)); let pct = Math.round((marks / a.totalMarks) * 100); const raw = pct; if (sub.late) pct = Math.max(0, pct - a.latePenaltyPct); const score = Math.round((pct / 100) * a.totalMarks);
+        prevBox.innerHTML = `<div class="asg-prev-r"><span>Marks awarded</span><b>${marks} / ${a.totalMarks}</b></div>${sub.late ? `<div class="asg-prev-r"><span>Late deduction (−${a.latePenaltyPct}%)</span><b>${raw}% → ${pct}%</b></div>` : ''}<div class="asg-prev-r tot"><span>Final score</span><b>${score} / ${a.totalMarks} · ${pct}%</b></div>${UI.badge(pct >= a.passPct ? 'Pass' : 'Below pass mark', pct >= a.passPct ? 'green' : 'red')}`; };
+      m.el.addEventListener('input', (e) => { if (e.target.id === 'rv-final') upd(); }); upd();
+    }
     function decide(kind) {
       const rem = RV.$('#rv-rem', m.el).value.trim(); const err = RV.$('#rv-err', m.el); err.classList.add('on');
-      if (kind !== 'Accept' && !rem) { err.textContent = 'Remarks are required to return or void an attempt.'; return; }
-      if (kind === 'Accept' && sub.flags.length && !rem) { err.textContent = 'This attempt has integrity flags — record your review remarks before accepting.'; return; }
+      /* Show the problem where the reviewer is looking (toast) and next to the Remarks box, which can be scrolled out of view. */
+      const fail = (msg) => { err.textContent = msg; UI.toast(msg, 'err'); RV.$('#rv-rem', m.el).focus(); };
+      if (kind !== 'Accept' && !rem) return fail('Remarks are required to return or void an attempt.');
+      if (kind === 'Accept' && sub.flags.length && !rem) return fail('This attempt has integrity flags — write your review remarks in the Remarks box before accepting.');
+      /* Another open tab can replace RV.db while this window is open; always change the live record, not the copy held since opening. */
+      sub = RV.db.submissions.find((x) => x.id === sub.id) || sub;
       sub.remarks = rem; sub.reviewedBy = RV.me().name;
-      if (kind === 'Return') { sub.status = 'Returned for Resubmission'; RV.notify('task_due', { roles: ['student'], studentId: sub.studentId, title: 'Returned for resubmission', text: `${a.title}: ${rem}`, link: '#/courses' }); UI.toast('Returned to learner for resubmission.', 'warn'); }
+      if (kind === 'Reopen') { sub.status = 'Returned for Resubmission'; sub.score = null; sub.pct = null; RV.notify('task_due', { roles: ['student'], studentId: sub.studentId, title: 'You may retake the assessment', text: `${a.title}: ${rem}`, link: '#/courses' }); UI.toast('Retake allowed — the student can attend again.', 'warn'); }
+      else if (kind === 'Return') { sub.status = 'Returned for Resubmission'; sub.returnedAt = RV.stamp(); RV.notify('task_due', { roles: ['student'], studentId: sub.studentId, title: 'Returned for resubmission', text: `${a.title}: ${rem}`, link: '#/courses' }); UI.toast('Returned to student for resubmission.', 'warn'); }
       else if (kind === 'Void') { sub.status = 'Void'; sub.score = 0; sub.pct = 0; UI.toast('Attempt voided.', 'warn'); }
       else {
         if (hasAns) { sub.manual = {}; RV.$$('[data-mq]', m.el).forEach((i) => (sub.manual[i.dataset.mq] = Math.min(+i.max, Math.max(0, +i.value || 0)))); }
-        else { const f = RV.$('#rv-final', m.el); const marks = f ? Math.min(a.totalMarks, Math.max(0, +f.value || 0)) : sub.autoScore || 0; sub.pct = Math.round((marks / a.totalMarks) * 100); sub.maxRaw = 0; sub.autoRaw = 0; }
-        publish(a, sub); UI.toast(`Result published: ${sub.score}/${a.totalMarks}${sub.progressUpdated ? ' · learner progress updated' : ''}.`);
+        else { const f = RV.$('#rv-final', m.el); if (isAsg && f && f.value === '') return fail('Enter the marks before publishing the result.'); const marks = f ? Math.min(a.totalMarks, Math.max(0, +f.value || 0)) : sub.autoScore || 0; sub.manualMarks = marks; sub.pct = Math.round((marks / a.totalMarks) * 100); sub.maxRaw = 0; sub.autoRaw = 0; }
+        publish(a, sub); UI.toast(`Result published: ${sub.score}/${a.totalMarks}${sub.progressUpdated ? ' · student progress updated' : ''}.`);
       }
-      RV.audit('courses', 'Evaluation: ' + kind, `${sub.id} for ${s.id}`); RV.save(); m.close(); dv.refresh();
+      RV.audit('courses', 'Evaluation: ' + kind, `${sub.id} · ${s.name} (${s.id}) · ${a.title} — ${rem || 'no remarks'}`); RV.save(); m.close(); const redraw = () => { try { dv.refresh(); } catch (e) { /* list gone */ } UI.refreshTables(); refreshEvalCount(); }; redraw(); setTimeout(() => { redraw(); if (RV.rerender) RV.rerender(); }, 250);   /* after the modal closes, redraw the lists and re-render the page so nothing stays stale */
     }
   }
+  /* Stage cell of the submissions list: status badge, plus a violet "Resubmitted" tag on attempt 2+ and the return date/feedback on returned rows */
+  const stageCell = (x) => { const ret = x.status === 'Returned for Resubmission';
+    return UI.badge(ret ? 'Returned' : x.status, ret ? 'amber' : undefined) + (x.attempt > 1 && !ret && x.status !== 'Result Published' ? ' ' + UI.badge('Resubmitted', 'violet') : '') + (ret ? `<small class="sub">${x.returnedAt ? RV.fmtDT(x.returnedAt) + ' · ' : ''}${esc((x.remarks || '').slice(0, 50))}</small>` : ''); };
   function evalTab(panel) {
     const staff = isStaff(); const student = RV.role() === 'student';
-    UI.dataView(panel, { mod: 'courses', noun: 'submission', exportName: 'submissions', searchPlaceholder: 'Search learner, activity…', stats: student ? stuStats.results : undefined, rows: () => RV.vis.submissions().filter((x) => x.status !== 'Superseded'), search: (x) => RV.name('students', x.studentId) + ' ' + RV.name('activities', x.activityId, 'title'), sort: 'at', sortDir: -1, deletable: false,
+    UI.dataView(panel, { mod: 'courses', noun: 'submission', exportName: 'submissions', searchPlaceholder: 'Search student, activity…', stats: stuStats.results, rows: () => RV.vis.submissions().filter((x) => x.status !== 'Superseded'), search: (x) => RV.name('students', x.studentId) + ' ' + RV.name('activities', x.activityId, 'title'), sort: 'at', sortDir: -1, deletable: false,
       filters: [{ key: 'type', label: 'Type', all: 'All types', options: () => RV.opt.list(['Assignment', 'Assessment', 'Quiz']), match: (x, v) => RV.get('activities', x.activityId).type === v }, { key: 'course', label: 'Course', all: 'All courses', options: RV.opt.courses, match: (x, v) => RV.get('activities', x.activityId).courseId === v },
         { key: 'status', label: 'Status', all: 'Any status', options: () => RV.opt.list(['Pending Mentor Review', 'Flagged – Mentor Review', 'Returned for Resubmission', 'Result Published', 'Void']), match: (x, v) => x.status === v }, { key: 'flag', label: 'Integrity', all: 'All', options: () => [{ v: 'f', l: 'Flagged only' }, { v: 'c', l: 'Clean only' }], match: (x, v) => (v === 'f' ? x.flags.length > 0 : x.flags.length === 0) }],
       banner: `${ic('info', 16)} Every submission follows the 8-stage pipeline: ${STEPS.join(' → ')}. Flagged attempts <b>always</b> require human mentor review.`,
-      columns: [{ key: 'st', label: 'Learner', sort: (x) => RV.name('students', x.studentId), render: (x) => UI.person(RV.name('students', x.studentId), x.studentId, 30), text: (x) => RV.name('students', x.studentId) }, { key: 'act', label: 'Activity', render: (x) => { const a = RV.get('activities', x.activityId); return `<b>${esc(a.title)}</b><small class="sub">${esc(a.type)} · ${esc(myCode(a.courseId))}</small>`; }, text: (x) => RV.name('activities', x.activityId, 'title') },
+      columns: [{ key: 'st', label: 'Student', sort: (x) => RV.name('students', x.studentId), render: (x) => UI.person(RV.name('students', x.studentId), x.studentId, 30), text: (x) => RV.name('students', x.studentId) }, { key: 'act', label: 'Activity', render: (x) => { const a = RV.get('activities', x.activityId); return `<b>${esc(a.title)}</b><small class="sub">${esc(a.type)} · ${esc(myCode(a.courseId))}</small>`; }, text: (x) => RV.name('activities', x.activityId, 'title') },
         { key: 'at', label: 'Submitted', sort: (x) => x.at, render: (x) => RV.fmtDT(x.at) + (x.late ? ' <span class="badge amber"><i></i>Late</span>' : '') }, { key: 'attempt', label: 'Att.', cls: 'num' },
         { key: 'flags', label: 'Flags', cls: 'num', sort: (x) => x.flags.length, render: (x) => (x.flags.length ? `<span class="badge red"><i></i>${x.flags.length}</span>` : '<span class="muted">—</span>'), text: (x) => x.flags.length },
-        { key: 'score', label: 'Score', render: (x) => (x.score == null ? '—' : `${x.score}/${RV.get('activities', x.activityId).totalMarks}`), text: (x) => x.score }, { key: 'status', label: 'Stage', render: (x) => UI.badge(x.status), text: (x) => x.status }],
+        { key: 'score', label: 'Score', render: (x) => (x.score == null ? '—' : `${x.score}/${RV.get('activities', x.activityId).totalMarks}`), text: (x) => x.score }, { key: 'status', label: 'Stage', render: (x) => stageCell(x), text: (x) => x.status }],
       onOpen: (x, dv) => (student ? (x.status === 'Result Published' ? feedback(RV.get('activities', x.activityId), x) : UI.toast('Result not yet published — ' + x.status + '.')) : review(x, dv)),
-      actions: [{ id: 'rev', label: 'Review', icon: 'eye', tone: 'primary', perm: () => staff, when: (x) => /Review/.test(x.status), run: (x, dv) => review(x, dv) }] });
+      actions: [{ id: 'rev', label: 'Review', icon: 'eye', tone: 'primary', perm: () => staff, when: (x) => /Review|Void/.test(x.status), run: (x, dv) => review(x, dv) }] });
   }
 
   /* ---------- course-wise view for Assignments / Assessments / Quiz ---------- */
@@ -602,7 +784,7 @@
     switch (b.dataset.ra) {
       case 'view': return actDetail(a);
       case 'edit': return UI.formModal({ title: 'Edit ' + T, subtitle: esc(RV.name('courses', a.courseId)), size: 'lg', fields: actFields(type), values: JSON.parse(JSON.stringify(a)), onSubmit: (v) => { v.type = type; if (type !== 'Assignment') withGroups(v); Object.assign(a, v); RV.audit('courses', 'Updated', a.title); RV.save(); UI.toast(type + ' updated.'); refresh(); } });
-      case 'pub': if (type !== 'Assignment' && !(a.questionIds || []).length) return UI.toast('Add at least one question before publishing.', 'err'); a.status = 'Published'; RV.audit('courses', 'Published', a.title); RV.save(); UI.toast('Published to enrolled learners.'); return refresh();
+      case 'pub': if (type !== 'Assignment' && !(a.questionIds || []).length) return UI.toast('Add at least one question before publishing.', 'err'); a.status = 'Published'; RV.audit('courses', 'Published', a.title); RV.save(); UI.toast('Published to enrolled students.'); return refresh();
       case 'close': a.status = 'Closed'; RV.save(); UI.toast('Closed — no new submissions.', 'warn'); return refresh();
       case 'reopen': a.status = 'Published'; RV.save(); return refresh();
       case 'del': { if (RV.db.submissions.some((x) => x.activityId === a.id)) return UI.toast('Has submissions — close it instead of deleting.', 'err'); if (!(await UI.confirm({ title: 'Delete ' + T, tone: 'danger', confirm: 'Delete', text: `<b>${esc(a.title)}</b> will be permanently removed.` }))) return; RV.db.activities.splice(RV.db.activities.indexOf(a), 1); RV.audit('courses', 'Deleted', a.title); RV.save(); UI.toast(type + ' deleted.'); return refresh(); }
@@ -652,23 +834,23 @@
   const child = (key, title, sub, fn, flow) => { RV.modules[key] = { render(host) { host.innerHTML = UI.head({ num: 4, group: 'Academic Core', title, sub, actions: UI.scopeNote() }) + (flow ? UI.flow(STEPS, -1, 'Evaluation pipeline') : '') + '<div id="pnl"></div>'; fn(RV.$('#pnl', host)); } }; };
   const tabbed = (key, title, sub, type, tabs) => { RV.modules[key] = { render(host) { host.innerHTML = UI.head({ num: 4, group: 'Academic Core', title, sub, actions: UI.scopeNote() }) + '<div id="pnl"></div>'; UI.tabs(RV.$('#pnl', host), tabs, { key: 'assess-' + type }); } }; };
   const qTabs = (type, label) => [{ id: 'list', label, icon: 'file', render: (p) => actByCourse(p, type) }, { id: 'groups', label: 'Question groups', icon: 'layers', render: (p) => groupsTab(p, type) }, { id: 'bank', label: 'Question bank', icon: 'hash', render: (p) => qbTab(p, type) }, { id: 'setup', label: 'Settings', icon: 'layout', render: (p) => settingsTab(p, type) }];
-  tabbed('assignments', 'Assignments', 'Work learners submit by a date, with marks and an optional document.', 'Assignment', [{ id: 'list', label: 'Assignments', icon: 'file', render: (p) => actByCourse(p, 'Assignment') }, { id: 'setup', label: 'Settings', icon: 'layout', render: (p) => settingsTab(p, 'Assignment') }]);
+  tabbed('assignments', 'Assignments', 'Work students submit by a date, with marks and an optional document.', 'Assignment', [{ id: 'list', label: 'Assignments', icon: 'file', render: (p) => actByCourse(p, 'Assignment') }, { id: 'setup', label: 'Settings', icon: 'layout', render: (p) => settingsTab(p, 'Assignment') }]);
   tabbed('assessments', 'Assessments', 'Question-based assessments built from question groups, with integrity rules and settings.', 'Assessment', qTabs('Assessment', 'Assessments'));
   tabbed('quiz', 'Quiz', 'Quizzes built from question groups, with a question bank and settings.', 'Quiz', qTabs('Quiz', 'Quizzes'));
   child('qbank', 'Question Bank', 'Reusable questions grouped by course for assessments and quizzes.', qbTab);
-  child('submissions', 'Submissions', 'Learner submissions, mentor review, integrity flags and result publishing.', evalTab, true);
+  child('submissions', 'Submissions', 'Student submissions, mentor review, integrity flags and result publishing.', evalTab, true);
 
   RV.modules.courses = {
     render(host) {
       const r = RV.role();
-      host.innerHTML = UI.head({ num: 4, group: 'Academic Core', title: RV.role() === 'student' ? 'My Learning' : 'Courses', sub: RV.role() === 'student' ? 'Your enrolled courses, tasks, exams and results.' : 'Course catalogue, lifecycle, mentors and learner enrolment.', actions: UI.scopeNote() }) +
+      host.innerHTML = UI.head({ num: 4, group: 'Academic Core', title: RV.role() === 'student' ? 'My Learning' : 'Courses', sub: RV.role() === 'student' ? 'Your enrolled courses, tasks, exams and results.' : 'Course catalogue, lifecycle, mentors and student enrolment.', actions: UI.scopeNote() }) +
         '<div id="tabs"></div>';
       if (r !== 'student') { coursesTab(RV.$('#tabs', host)); return; }
       const tabs = [{ id: 'courses', label: r === 'student' ? 'My courses' : 'Courses', icon: 'book', render: r === 'student' ? myCourses : coursesTab }];
       if (r === 'student') tabs.push({ id: 'tasks', label: 'Tasks & exams', icon: 'file', render: myTasks }, { id: 'results', label: 'My results', icon: 'award', render: myResults });
       else if (['admin', 'mentor'].includes(r)) tabs.push({ id: 'asg', label: 'Assignments', icon: 'file', render: (p) => actTab(p, 'Assignment') }, { id: 'ass', label: 'Assessments', icon: 'shield', render: (p) => actTab(p, 'Assessment') }, { id: 'quiz', label: 'Quizzes', icon: 'hash', render: (p) => actTab(p, 'Quiz') }, { id: 'qb', label: 'Question bank', icon: 'layers', render: qbTab },
         { id: 'eval', label: 'Evaluation & proctoring', icon: 'flag', render: evalTab, count: () => RV.vis.submissions().filter((x) => /Review/.test(x.status)).length });
-      else if (r === 'institute') tabs.push({ id: 'eval', label: 'Learner results', icon: 'flag', render: evalTab });
+      else if (r === 'institute') tabs.push({ id: 'eval', label: 'Student results', icon: 'flag', render: evalTab });
       UI.tabs(RV.$('#tabs', host), tabs, { key: 'courses-' + r });
     }
   };

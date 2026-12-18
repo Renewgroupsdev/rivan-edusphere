@@ -453,7 +453,7 @@ body.side-collapsed .sidebar .nav .nav-kids .nav-i.nav-sub { margin-left: 0; }
   #pn-hist .tbl th:nth-child(4), #pn-hist .tbl td:nth-child(4) { display: none; }
 }
 
-/* attendance session register: learner cards on mobile */
+/* attendance session register: student cards on mobile */
 @media (max-width: 760px) {
   .att-tbl, .att-tbl tbody { display: block; width: 100%; min-width: 0; } .att-tbl thead { display: none; }
   .att-tbl tr { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; padding: 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
@@ -491,7 +491,7 @@ body.side-collapsed .sidebar .nav .nav-kids .nav-i.nav-sub { margin-left: 0; }
   body .view .tbl.dv-tbl tbody tr:has(> td[data-label="Half day"]) > td[data-label="Total hours"], body .view .tbl.dv-tbl tbody tr:has(> td[data-label="Half day"]) > td[data-label="Avg / day"] { grid-column: span 1; }
 }
 
-/* enrol learners from the course list */
+/* enrol students from the course list */
 .en-list { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; } .en-grp + .en-grp { border-top: 1px solid var(--line); }
 .en-gh { display: flex; gap: 10px; align-items: center; padding: 10px 12px; background: rgba(255,255,255,.05); position: sticky; top: 0; z-index: 1; cursor: pointer; }
 .en-row { display: flex; gap: 12px; align-items: center; padding: 8px 12px 8px 34px; border-top: 1px solid var(--line-2, var(--line)); cursor: pointer; } .en-row:hover { background: rgba(255,255,255,.04); }
@@ -888,7 +888,7 @@ body[data-role="student"] .dv-stats .stats { margin: 0 0 14px; }
 .ap-b{padding:16px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px}
 .ap-f{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
 
-/* counselling wizard: learner panel + steps */
+/* counselling wizard: student panel + steps */
 .cw-wrap{display:grid;grid-template-columns:290px minmax(0,1fr);gap:18px;align-items:start}
 .cw-side{position:sticky;top:0;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px;max-height:68vh;overflow:auto}
 .cw-id{display:flex;gap:12px;align-items:center;margin-bottom:8px}.cw-id b{display:block;font-size:15px}.cw-id small{display:block;color:var(--muted);word-break:break-all}

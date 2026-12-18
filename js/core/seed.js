@@ -256,7 +256,7 @@
     const M = (ch, uid, text, ago, extra) => db.messages.push(Object.assign({ id: id('M', 4), ch, userId: uid, text, at: dAgo(Math.floor(ago / 24)) + 'T' + p2(10 + (ago % 8)) + ':' + p2((ago * 7) % 60), hidden: false, deleted: false, reports: [] }, extra || {}));
     M('announce', 'U001', 'Welcome to the 2026-27 academic year! Please keep your profile photo updated — it is used for exam ID verification.', 70);
     M('announce', 'U001', 'Reminder: Strict-proctored exams need a working webcam and whole-screen sharing. Run the pre-flight check the day before.', 20);
-    M('course:C01', 'U003', 'Hello BLS learners — the CPR practical record is due this week. Upload clear photos of your signed checklist.', 30);
+    M('course:C01', 'U003', 'Hello BLS students — the CPR practical record is due this week. Upload clear photos of your signed checklist.', 30);
     M('course:C01', 'U004', 'Sir, can we submit the record as a single PDF?', 28);
     M('course:C01', 'U003', '@Anita Rao yes, a single PDF under 5 MB is fine.', 27);
     M('batch:B01', 'U003', 'Skills lab II is on Thursday. Please wear scrubs and carry your ID card.', 12);

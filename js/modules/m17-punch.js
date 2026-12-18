@@ -28,13 +28,13 @@
 
   /* ---------- who is on the register ---------- */
   const everyone = () => RV.db.users.filter((u) => ['admin', 'mentor', 'telecaller', 'counsellor'].includes(u.role) && u.status !== 'Suspended').map((u) => ({ key: 'U:' + u.id, name: u.name, sub: RV.roleLabel(u), kind: 'Staff' }))
-    .concat(RV.db.students.map((s) => ({ key: 'S:' + s.id, name: s.name, sub: RV.name('batches', s.batchId), kind: 'Learner', batchId: s.batchId })));
+    .concat(RV.db.students.map((s) => ({ key: 'S:' + s.id, name: s.name, sub: RV.name('batches', s.batchId), kind: 'Student', batchId: s.batchId })));
   const myKey = () => { const s = RV.myStudent(); return s ? 'S:' + s.id : 'U:' + RV.me().id; };
   /* super admin, admin and institute do not punch — they only see registers and reports */
   const canPunch = () => ['mentor', 'student', 'telecaller', 'counsellor'].includes(RV.role());
   function people() {
     const r = RV.role(); const ids = RV.vis.studentIds(); const mk = myKey();
-    return everyone().filter((p) => (p.kind === 'Learner' ? ids.has(p.key.slice(2)) : r === 'admin' || p.key === mk));
+    return everyone().filter((p) => (p.kind === 'Student' ? ids.has(p.key.slice(2)) : r === 'admin' || p.key === mk));
   }
   const person = (key) => everyone().find((p) => p.key === key) || { key, name: key, sub: '', kind: '' };
 
@@ -126,7 +126,7 @@
       if (f.kind && p.kind !== f.kind) return false;
       if (q && !(p.name + ' ' + p.sub).toLowerCase().includes(q)) return false;
       const id = p.key.slice(2);
-      if (p.kind === 'Learner') { const s = RV.get('students', id); if (!s) return false; if (f.inst && s.instituteId !== f.inst) return false; if (f.batch && s.batchId !== f.batch) return false; if (f.course && !RV.db.enrollments.some((e) => e.studentId === id && e.courseId === f.course)) return false; return true; }
+      if (p.kind === 'Student') { const s = RV.get('students', id); if (!s) return false; if (f.inst && s.instituteId !== f.inst) return false; if (f.batch && s.batchId !== f.batch) return false; if (f.course && !RV.db.enrollments.some((e) => e.studentId === id && e.courseId === f.course)) return false; return true; }
       if (f.batch && !RV.db.batches.some((b) => b.id === f.batch && b.mentorId === id)) return false;
       if (f.course) { const c = RV.get('courses', f.course); if (!c || !(c.mentorIds || []).includes(id)) return false; }
       if (f.inst && !RV.db.batches.some((b) => b.instituteId === f.inst && b.mentorId === id)) return false;
@@ -157,7 +157,7 @@
     UI.formModal({ title: 'Manual attendance entry', subtitle: 'Filter to find the person, then record or correct the day. Saved with source “Manual”.', size: 'md', submit: 'Save entry',
       values: { date: date || RV.today(), status: 'Present', cin: '09:30', cout: '17:30' },
       fields: [{ type: 'section', label: 'Find the person' }, { key: 'inst', label: 'Institute', type: 'select', blank: 'All institutes', options: instOpts }, { key: 'batch', label: 'Batch', type: 'select', blank: 'All batches', dependsOn: ['inst'], options: (v) => batchOpts(v.inst) },
-        { key: 'course', label: 'Course', type: 'select', blank: 'All courses', options: () => RV.opt.courses() }, { key: 'kind', label: 'Type', type: 'select', blank: 'Staff & learners', options: ['Staff', 'Learner'] },
+        { key: 'course', label: 'Course', type: 'select', blank: 'All courses', options: () => RV.opt.courses() }, { key: 'kind', label: 'Type', type: 'select', blank: 'Staff & students', options: ['Staff', 'Student'] },
         { key: 'q', label: 'Name', placeholder: 'Type to narrow the list', span: 2 }, { key: 'key', label: 'Person', type: 'select', required: true, noBlank: true, span: 2, dependsOn: ['inst', 'batch', 'course', 'kind', 'q'], options: (v) => pool(F(v)).map((p) => ({ v: p.key, l: p.name + ' · ' + p.sub })), hint: 'Name filter applies when you leave the box.' },
         { type: 'section', label: 'Attendance' }, { key: 'date', label: 'Date', type: 'date', required: true }, { key: 'status', label: 'Mark as', type: 'select', noBlank: true, options: STATUSES },
         { key: 'cin', label: 'Check in', type: 'time' }, { key: 'cout', label: 'Check out (optional)', type: 'time' }, { key: 'remarks', label: 'Reason / remarks', type: 'textarea', span: 2, required: true }],
@@ -170,7 +170,7 @@
     const S = { inst: '', batch: '', course: '', kind: '', q: '', date: date || RV.today(), status: 'Present', cin: '09:30', cout: '17:30', remarks: '' }; const pick = {}; /* key -> status; present = ticked */
     const sel = (id, opts, val, blank) => `<select id="${id}">${blank ? `<option value="">${esc(blank)}</option>` : ''}${opts.map((o) => { o = typeof o === 'object' ? o : { v: o, l: o }; return `<option value="${esc(o.v)}" ${o.v === val ? 'selected' : ''}>${esc(o.l)}</option>`; }).join('')}</select>`;
     const m = UI.modal({ title: 'Bulk manual attendance', subtitle: 'Filter a group, tick the people, set one date and status — each row can still differ.', size: 'lg', persistent: true,
-      body: `<div class="bk-filters"><div class="field"><label>Institute</label>${sel('bk-inst', instOpts(), '', 'All institutes')}</div><div class="field"><label>Batch</label><select id="bk-batch"></select></div><div class="field"><label>Course</label>${sel('bk-course', RV.opt.courses(), '', 'All courses')}</div><div class="field"><label>Type</label>${sel('bk-kind', ['Staff', 'Learner'], '', 'Staff & learners')}</div><div class="field span2"><label>Name</label><input id="bk-q" type="search" placeholder="Search name or batch…"></div></div>
+      body: `<div class="bk-filters"><div class="field"><label>Institute</label>${sel('bk-inst', instOpts(), '', 'All institutes')}</div><div class="field"><label>Batch</label><select id="bk-batch"></select></div><div class="field"><label>Course</label>${sel('bk-course', RV.opt.courses(), '', 'All courses')}</div><div class="field"><label>Type</label>${sel('bk-kind', ['Staff', 'Student'], '', 'Staff & students')}</div><div class="field span2"><label>Name</label><input id="bk-q" type="search" placeholder="Search name or batch…"></div></div>
         <div class="bk-filters bk-set"><div class="field"><label>Date</label><input type="date" id="bk-date" max="${RV.today()}" value="${S.date}"></div><div class="field"><label>Mark all as</label>${sel('bk-status', STATUSES, 'Present')}</div><div class="field"><label>Check in</label><input type="time" id="bk-cin" value="${S.cin}"></div><div class="field"><label>Check out</label><input type="time" id="bk-cout" value="${S.cout}"></div><div class="field span2"><label>Reason / remarks <i>*</i></label><input id="bk-rem" placeholder="e.g. Biometric device down"></div></div>
         <div class="bk-bar"><label class="check"><input type="checkbox" id="bk-all"><span><b>Select all shown</b></span></label><span class="muted" id="bk-n"></span></div><div id="bk-list" class="bk-list"></div><div class="form-error" data-err></div>`,
       footer: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Save attendance', cls: 'primary', icon: 'check', close: false, onClick: (api) => {
@@ -202,7 +202,7 @@
     const after = (d) => { date = d; RV.$('#dr-d', panel).value = d; table(); };
     const table = () => { stats();
       UI.dataView(RV.$('#dr-t', panel), { mod: 'attendance', noun: 'record', exportName: 'attendance-' + date, searchPlaceholder: 'Search name…', deletable: false, rows, search: (x) => x.p.name + ' ' + x.p.sub,
-        filters: [{ key: 'kind', label: 'Type', all: 'Staff & learners', options: () => RV.opt.list(['Staff', 'Learner']), match: (x, v) => x.p.kind === v }, { key: 'st', label: 'Status', all: 'Any status', options: () => RV.opt.list(['Present', 'Late', 'Half Day', 'On Leave', 'Absent', 'Not Marked', 'Holiday']), match: (x, v) => x.s === v }],
+        filters: [{ key: 'kind', label: 'Type', all: 'Staff & students', options: () => RV.opt.list(['Staff', 'Student']), match: (x, v) => x.p.kind === v }, { key: 'st', label: 'Status', all: 'Any status', options: () => RV.opt.list(['Present', 'Late', 'Half Day', 'On Leave', 'Absent', 'Not Marked', 'Holiday']), match: (x, v) => x.s === v }],
         columns: [{ key: 'n', label: 'Name', sort: (x) => x.p.name, render: (x) => UI.person(x.p.name, x.p.sub, 30), text: (x) => x.p.name }, { key: 'k', label: 'Type', render: (x) => `<span class="pill ${x.p.kind === 'Staff' ? 'brass' : ''}">${x.p.kind}</span>`, text: (x) => x.p.kind },
           { key: 'in', label: 'Check in', sort: (x) => (x.r && x.r.checkIn) || '', render: (x) => tm(x.r && x.r.checkIn), text: (x) => tm(x.r && x.r.checkIn) }, { key: 'out', label: 'Check out', render: (x) => (x.r && x.r.checkIn && !x.r.checkOut && date === today ? 'Working…' : tm(x.r && x.r.checkOut)), text: (x) => tm(x.r && x.r.checkOut) },
           { key: 'w', label: 'Worked', sort: (x) => x.w, render: (x) => hrs(x.w), text: (x) => hrs(x.w) }, { key: 's', label: 'Status', sort: (x) => x.s, render: (x) => UI.badge(x.s, TONE[x.s] || 'gray'), text: (x) => x.s }, { key: 'src', label: 'Source', render: (x) => (x.r ? (x.r.source === 'Manual' ? UI.badge('Manual', 'violet') : esc(x.r.source || 'Web')) + (x.r.remarks ? '<small class="sub">' + esc(x.r.remarks) + '</small>' : '') : '—'), text: (x) => (x.r ? x.r.source || 'Web' : '') }],
@@ -219,7 +219,7 @@
     const draw = () => {
       UI.dataView(RV.$('#ms-b', panel), { mod: 'attendance', noun: 'person', exportName: 'attendance-summary-' + from + '_' + to, searchPlaceholder: 'Search name…', deletable: false,
         rows: () => people().map((p) => Object.assign({ id: p.key, p }, tally(p.key, from, to))), search: (x) => x.p.name + ' ' + x.p.sub,
-        filters: [{ key: 'kind', label: 'Type', all: 'Staff & learners', options: () => RV.opt.list(['Staff', 'Learner']), match: (x, v) => x.p.kind === v }],
+        filters: [{ key: 'kind', label: 'Type', all: 'Staff & students', options: () => RV.opt.list(['Staff', 'Student']), match: (x, v) => x.p.kind === v }],
         columns: [{ key: 'n', label: 'Name', sort: (x) => x.p.name, render: (x) => UI.person(x.p.name, x.p.sub, 30), text: (x) => x.p.name }, { key: 'pr', label: 'Present', cls: 'num', sort: (x) => x.Present, render: (x) => x.Present, text: (x) => x.Present }, { key: 'la', label: 'Late', cls: 'num', sort: (x) => x.Late, render: (x) => x.Late, text: (x) => x.Late },
           { key: 'ha', label: 'Half day', cls: 'num', sort: (x) => x['Half Day'], render: (x) => x['Half Day'], text: (x) => x['Half Day'] }, { key: 'ab', label: 'Absent', cls: 'num', sort: (x) => x.Absent, render: (x) => x.Absent, text: (x) => x.Absent }, { key: 'lv', label: 'Leave', cls: 'num', sort: (x) => x['On Leave'], render: (x) => x['On Leave'], text: (x) => x['On Leave'] },
           { key: 'hr', label: 'Total hours', sort: (x) => x.hours, render: (x) => hrs(x.hours), text: (x) => hrs(x.hours) }, { key: 'av', label: 'Avg / day', sort: (x) => (x.days ? x.hours / x.days : 0), render: (x) => hrs(x.days ? x.hours / x.days : 0), text: (x) => hrs(x.days ? x.hours / x.days : 0) }],
@@ -233,7 +233,7 @@
   }
 
   /* ---------- attendance stats for the Eligibility report, certificates and student screens ----------
-     Single source of truth: daily check-ins. The course period is the learner's batch start–end
+     Single source of truth: daily check-ins. The course period is the student's batch start–end
      (Sundays are holidays). Present / Late = 1 day, Half Day = 0.5, everything else = 0. */
   RV.attStats = (sid, courseId) => {
     seed(); const st = RV.get('students', sid); if (!st) return { total: 0, present: 0, pct: null, scheduled: 0, remaining: 0, coursePct: null, needed: 0, ended: false };
@@ -249,7 +249,7 @@
     const min = RV.db.settings.minAttendance; const remaining = scheduled - elapsed; const needed = Math.max(0, Math.ceil(min / 100 * scheduled - attended));
     return { total: elapsed, present: attended, pct: elapsed ? Math.round(attended / elapsed * 100) : null, scheduled, remaining, coursePct: scheduled ? Math.round(attended / scheduled * 100) : null, needed, ended: today > end, start, end };
   };
-  /* eligibility verdict for one learner + course: Eligible / On track / Cannot reach / Below minimum */
+  /* eligibility verdict for one student + course: Eligible / On track / Cannot reach / Below minimum */
   RV.attVerdict = (a) => {
     if (!a.scheduled) return { label: 'No schedule', tone: 'gray' };
     if (a.needed <= 0) return { label: 'Eligible', tone: 'green' };

@@ -50,7 +50,7 @@
     enrollment: { admin: ['view', 'create', 'edit', 'delete', 'export'], institute: ['view', 'create', 'export'], mentor: ['view', 'edit'], student: ['view'], telecaller: ['view', 'create'], finance: [] },
     attendance: { admin: ['view', 'edit', 'approve', 'export'], institute: ['view', 'export'], mentor: ['view', 'create', 'edit', 'approve', 'return', 'export'], student: ['view', 'create'], telecaller: [], finance: [] },
     certificates: { admin: ['view', 'approve', 'return', 'issue', 'delete', 'export'], institute: ['view', 'approve', 'return', 'export'], mentor: ['view'], student: ['view'], telecaller: [], finance: ['view'] },
-    accounts: { admin: ['view', 'export', 'payout'], institute: ['view', 'export', 'create'], mentor: [], student: [], telecaller: [], finance: ['view', 'create', 'edit', 'approve', 'payout', 'voucher', 'export'] },
+    accounts: { admin: ['view', 'approve', 'export', 'payout'], institute: ['view', 'export', 'create'], mentor: [], student: [], telecaller: [], finance: ['view', 'create', 'edit', 'approve', 'payout', 'voucher', 'export'] },
     enquiries: { admin: ['view', 'create', 'edit', 'delete', 'export'], institute: [], mentor: [], student: [], telecaller: ['view', 'create', 'edit', 'delete', 'export'], finance: [] },
     appointments: { admin: ['view', 'create', 'edit', 'delete'], institute: [], mentor: [], student: [], telecaller: ['view', 'create', 'edit', 'delete'], finance: [] },
     telecaller: { admin: ['view', 'export'], institute: [], mentor: [], student: [], telecaller: ['view', 'create', 'edit', 'export'], finance: [] },
@@ -60,7 +60,7 @@
 
   RV.defaultSettings = () => ({
     academicYear: '2026-27', ayStartMonth: 4, idFormat: 'RVN-{YYYY}-{####}', certFormat: '{CODE}-{YYYY}-{######}',
-    minAttendance: 75, minScore: 60, completionThreshold: 100, defaultRate: 500, taxPct: 10, dueDays: 15,
+    payoutMode: 'voucher', minAttendance: 75, minScore: 60, completionThreshold: 100, defaultRate: 500, taxPct: 10, dueDays: 15,
     proctorDefault: 'Standard', maxViolations: 3, videoRetentionDays: 90, allowSamePerson: false,
     allowStudentDM: true, blockedWords: ['spam', 'scam', 'idiot', 'stupid'], allowedFileTypes: ['pdf', 'png', 'jpg', 'jpeg', 'docx', 'xlsx'], maxFileMB: 5, lateWindowDays: 3, latePenaltyPct: 10
   });
@@ -99,13 +99,24 @@
     });
     (d.courses || []).forEach((c) => { if (!c.level) { c.level = 'Beginner'; fixed = true; } });
     if (!d.apptCounsellingOnly) { d.appointments = (d.appointments || []).filter((x) => x.type === 'Counselling'); ['institute', 'mentor', 'student'].forEach((r) => { if (d.perms && d.perms.appointments) d.perms.appointments[r] = []; }); d.apptCounsellingOnly = true; fixed = true; }
-    if (!d.payoutPerms1) { const ap = d.perms && d.perms.accounts; if (ap) { if (ap.admin && !ap.admin.includes('payout')) ap.admin.push('payout'); if (ap.institute && !ap.institute.includes('create')) ap.institute.push('create'); } d.payoutPerms1 = true; fixed = true; }
+    if (!d.payoutPerms1) { const ap = d.perms && d.perms.accounts; if (ap) { if (ap.admin && !ap.admin.includes('payout')) ap.admin.push('payout'); if (ap.institute && !ap.institute.includes('create')) ap.institute.push('create'); } d.payoutPerms1 = true; }
+    /* admin can also approve payable vouchers (was finance only), so the voucher flow works without a finance login */
+    if (!d.payoutPerms2) { const ap = d.perms && d.perms.accounts; if (ap && ap.admin && !ap.admin.includes('approve')) ap.admin.push('approve'); d.payoutPerms2 = true; fixed = true; }
     if (!d.crmSeed2) { const f = RV.seed(); d.enquiries = f.enquiries; d.appointments = f.appointments; d.calls = f.calls; d.followups = f.followups; d.crmSeed2 = true; fixed = true; }
     if (fixed) localStorage.setItem(KEY, JSON.stringify(d));
     RV.db = d;
     return d;
   };
-  RV.save = () => { try { localStorage.setItem(KEY, JSON.stringify(RV.db)); } catch (e) { console.warn('save failed', e); } };
+  /* Save to localStorage. When the browser quota is full (large uploaded files), drop the stored preview content of the oldest
+     uploads until it fits, and tell the user — a silent failure would make changes (e.g. a published result) vanish on reload. */
+  RV.save = () => {
+    const put = () => localStorage.setItem(KEY, JSON.stringify(RV.db));
+    try { put(); return true; } catch (e) { /* quota — try to free space below */ }
+    const files = []; (RV.db.submissions || []).forEach((s) => ((s.answers || {}).files || []).forEach((f) => { if (f.dataUrl) files.push(f); }));
+    while (files.length) { delete files.shift().dataUrl; try { put(); if (RV.ui) RV.ui.toast('Browser storage was full — older uploaded files lost their preview to make room.', 'warn'); return true; } catch (e) { /* keep freeing */ } }
+    if (RV.ui) RV.ui.toast('Could not save: browser storage is full. Changes will be lost on reload.', 'err');
+    return false;
+  };
   RV.reset = () => { localStorage.removeItem(KEY); RV.load(); };
   RV.uid = (prefix, pad) => RV.nextId(RV.db, prefix, pad);
   RV.STORAGE_KEY = KEY;
@@ -355,7 +366,7 @@
     const v = RV.acct.createPayable(c);
     RV.notify('cert_issued', { roles: ['student', 'institute'], instituteId: c.instituteId, studentId: c.studentId, title: 'Certificate issued', text: `${c.certNo} — ${st.name}`, link: '#/certificates' });
     RV.feed('certificate', `Certificate ${c.certNo} issued to ${st.name}`, { roles: ['admin', 'institute', 'mentor', 'student', 'finance'], instituteId: c.instituteId, studentId: c.studentId, batchId: c.batchId });
-    RV.audit('certificates', 'Issued', `${c.certNo} to ${st.name}; payable ${v.id}`); RV.save(); return { ok: true, voucher: v };
+    RV.audit('certificates', 'Issued', `${c.certNo} to ${st.name}; payable ${v ? v.id : 'none (pro-forma based payouts)'}`); RV.save(); return { ok: true, voucher: v };
   };
   C.cancel = (c, reason, revoke) => {
     if (RV.role() !== 'admin') return err('Only Admin can cancel or revoke.');
@@ -368,7 +379,9 @@
 
   /* ---------- accounts / vouchers ---------- */
   const A = (RV.acct = {});
-  A.TYPES = ['Certificate Payable', 'Settlement', 'Adjustment', 'Tax Deduction', 'Reversal'];
+  /* how institutes are paid: 'voucher' = a payable is created per issued certificate; 'proforma' = the institute raises a pro-forma for approved certificates */
+  RV.payoutMode = () => (RV.db.settings.payoutMode === 'proforma' ? 'proforma' : 'voucher');
+  A.TYPES = ['Certificate Payable', 'Pro-forma Payable', 'Settlement', 'Adjustment', 'Tax Deduction', 'Reversal'];
   A.post = (o) => {
     const v = Object.assign({ id: RV.uid('V-', 4), date: RV.today(), tax: 0, createdBy: RV.me() ? RV.me().name : 'System', status: 'Posted' }, o);
     RV.db.vouchers.push(v);
@@ -377,6 +390,8 @@
   A.createPayable = (c) => {
     const ex = RV.db.vouchers.find((v) => v.certId === c.id && v.type === 'Certificate Payable' && v.status !== 'Reversed');
     if (ex) return ex; /* duplicate-proof */
+    /* pro-forma based payouts (or a certificate already on a pro-forma) never get a separate payable, so nothing is paid twice */
+    if (RV.payoutMode() === 'proforma' || (RV.payouts && RV.payouts.lineInfo(c.studentId, c.courseId))) return null;
     const rate = c.lockedRate != null ? c.lockedRate : RV.rateFor(c.instituteId, c.courseId);
     const v = A.post({ type: 'Certificate Payable', instituteId: c.instituteId, certId: c.id, amount: rate, net: rate, rate, dir: 'Cr', due: RV.addDays(RV.today(), RV.db.settings.dueDays), status: 'Pending Finance Approval', narration: `Certificate ${c.certNo} · ${RV.name('students', c.studentId)} · ${RV.name('courses', c.courseId)}` });
     c.payableId = v.id;
@@ -415,13 +430,27 @@
     let bal = 0; return rows.map((v) => { bal += v.dir === 'Cr' ? v.amount : -v.amount; return Object.assign({}, v, { balance: bal }); });
   };
 
+  /* Copy `src` into `dst` IN PLACE and return `dst`: objects keep their identity (arrays of records are matched by id), so a form or
+     window that holds a record from before another tab saved keeps pointing at the live record instead of a stale copy. */
+  RV.adopt = (dst, src) => {
+    const isO = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    if (Array.isArray(dst) && Array.isArray(src)) {
+      const byId = new Map(); dst.forEach((x) => { if (isO(x) && x.id != null) byId.set(x.id, x); });
+      const out = src.map((x) => (isO(x) && x.id != null && byId.has(x.id) ? RV.adopt(byId.get(x.id), x) : x));
+      dst.length = 0; out.forEach((x) => dst.push(x)); return dst;
+    }
+    if (isO(dst) && isO(src)) { Object.keys(dst).forEach((k) => { if (!(k in src)) delete dst[k]; }); Object.keys(src).forEach((k) => { dst[k] = RV.adopt(dst[k], src[k]); }); return dst; }
+    return src;
+  };
+
   /* ---------- cross-tab sync (chat etc.) ---------- */
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY) return;
     let nd; try { nd = JSON.parse(e.newValue); } catch (x) { return; }
     /* other tabs save a presence heartbeat (user.seen) every 30 s — that alone must not redraw this page */
     const sig = (d) => JSON.stringify(d, (k, v) => (k === 'seen' ? undefined : v)); const same = RV.db && sig(RV.db) === sig(nd);
-    RV.db = nd; if (!same && RV.onExternalChange) RV.onExternalChange();
+    if (same) return;   /* heartbeat only: nothing to take over */
+    RV.db = RV.adopt(RV.db, nd); if (RV.onExternalChange) RV.onExternalChange();
   });
   /* counsellor + user-management permissions */
   const _dp = RV.defaultPerms;

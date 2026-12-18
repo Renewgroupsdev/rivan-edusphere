@@ -40,15 +40,19 @@
     let list = RV.db.messages.filter((m) => (S.all && q ? canAccess(m.ch) : m.ch === ch.id)).slice().sort((a, b) => (a.at + a.id > b.at + b.id ? 1 : -1));
     if (q) list = list.filter((m) => !m.deleted && (!m.hidden || isAdmin) && m.text.toLowerCase().includes(q));
     if (!list.length) return `<div class="chat-empty">${ic('chat', 34)}<p>${q ? 'No messages match “' + esc(S.q) + '”.' : 'No messages yet — say hello!'}</p></div>`;
-    let day = '';
+    let day = ''; let prev = null;
     return list.map((m) => {
       const a = U(m.userId) || { name: 'Unknown', role: 'student' }; const d = m.at.slice(0, 10); const sep = d !== day ? `<div class="day-sep"><span>${RV.fmtDate(d)}</span></div>` : ''; day = d;
+      /* consecutive messages from the same person within 5 minutes are grouped: one avatar and name, then plain bubbles */
+      const grp = !sep && prev && prev.userId === m.userId && prev.ch === m.ch && (new Date(m.at) - new Date(prev.at)) < 300000; prev = m;
       let body;
       if (m.deleted) body = `<div class="msg-b gone">${ic('ban', 13)} This message was deleted by a moderator.</div>`;
       else if (m.hidden && !isAdmin) body = `<div class="msg-b gone">${ic('eye', 13)} Hidden by a moderator after a report.</div>`;
       else { let t = esc(m.text).replace(/@([A-Z][\w.]*(?: [A-Z][\w.]*)?)/g, '<span class="mention">@$1</span>'); if (q) t = t.replace(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); body = `<div class="msg-b ${m.hidden ? 'hid' : ''}">${t}${m.file ? `<div class="attach">${ic('file', 14)} <b>${esc(m.file.name)}</b> <small>${m.file.size}</small></div>` : ''}${m.hidden ? '<em class="hid-tag">hidden</em>' : ''}</div>`; }
       const own = m.userId === u.id;
-      return `${sep}<div class="msg ${own ? 'own' : ''}" data-m="${m.id}">${UI.avatar(a.name, 34)}<div class="msg-c"><div class="msg-h"><b>${esc(a.name)}</b><span class="rl ${a.super ? 'super' : a.role}">${esc(RV.ROLES[a.role] ? RV.roleShort(a) : a.role)}</span><small>${RV.fmtTime(m.at)}</small>${S.all && q ? `<small class="muted">· ${esc((channels().find((c) => c.id === m.ch) || {}).name || '')}</small>` : ''}${m.reports.length && isAdmin ? `<span class="badge red"><i></i>${m.reports.length} report${m.reports.length > 1 ? 's' : ''}</span>` : ''}</div>${body}</div>
+      const head = !grp || (m.reports.length && isAdmin) || (S.all && q);
+      const hdr = head ? `<div class="msg-h">${grp ? '' : `<b>${own ? 'You' : esc(a.name)}</b><span class="rl ${a.super ? 'super' : a.role}">${esc(RV.ROLES[a.role] ? RV.roleShort(a) : a.role)}</span>`}${S.all && q ? `<small class="muted">${esc((channels().find((c) => c.id === m.ch) || {}).name || '')}</small>` : ''}${m.reports.length && isAdmin ? `<span class="badge red"><i></i>${m.reports.length} report${m.reports.length > 1 ? 's' : ''}</span>` : ''}</div>` : '';
+      return `${sep}<div class="msg ${own ? 'own' : ''}${grp ? ' grp' : ''}" data-m="${m.id}">${grp ? '<span class="msg-sp"></span>' : UI.avatar(a.name, 36)}<div class="msg-c">${hdr}<div class="msg-bub">${body}<span class="msg-t">${RV.fmtTime(m.at)}</span></div></div>
         <div class="msg-a">${!own && !m.deleted ? `<button data-act="report" title="Report message">${ic('flag', 14)}</button>` : ''}${isAdmin && !m.deleted ? `<button data-act="${m.hidden ? 'unhide' : 'hide'}" title="${m.hidden ? 'Unhide' : 'Hide'}">${ic('eye', 14)}</button><button data-act="delete" title="Delete">${ic('trash', 14)}</button>${!own ? `<button data-act="mute" title="Mute user">${ic('ban', 14)}</button>` : ''}` : ''}</div></div>`;
     }).join('');
   }
@@ -57,7 +61,7 @@
     const chs = channels(); const u = me();
     if (!chs.some((c) => c.id === S.ch)) S.ch = (chs[0] || {}).id;
     const cur = chs.find((c) => c.id === S.ch);
-    if (!cur) { RV.$('#chat-root', host).innerHTML = `<div class="card" style="grid-column:1/-1">${UI.empty('lock', 'No chat access', 'Chat channels are provisioned only for Active enrolled learners and staff. Access is revoked immediately when a student becomes Inactive.')}</div>`; return; }
+    if (!cur) { RV.$('#chat-root', host).innerHTML = `<div class="card" style="grid-column:1/-1">${UI.empty('lock', 'No chat access', 'Chat channels are provisioned only for Active enrolled students and staff. Access is revoked immediately when a student becomes Inactive.')}</div>`; return; }
     const groups = {}; chs.forEach((c) => (groups[c.group] = groups[c.group] || []).push(c)); const mem = members(cur); const mu = muted(u.id); const canPost = !cur.ro && !mu && RV.can('chat', 'create');
     const reported = RV.db.messages.filter((m) => m.reports.length && !m.deleted && !m.hidden).length;
     RV.$('#chat-root', host).innerHTML = `<aside class="ch-list"><div class="ch-search"><div class="dv-search">${ic('search', 15)}<input id="ch-q" placeholder="Search messages…" value="${esc(S.q)}"></div><label class="check sm"><input type="checkbox" id="ch-all" ${S.all ? 'checked' : ''}><span>All my channels</span></label></div>${Object.keys(groups).map((g) => `<div class="ch-g"><div class="ch-gl">${esc(g)}${g === 'Direct messages' && !['telecaller', 'finance'].includes(u.role) ? `<button id="new-dm" title="New message">${ic('plus', 13)}</button>` : ''}</div>${groups[g].map((c) => `<button class="ch-i ${c.id === S.ch ? 'on' : ''}" data-ch="${esc(c.id)}">${ic(c.icon, 15)}<span>${esc(c.name)}</span></button>`).join('')}</div>`).join('')}</aside>
@@ -115,7 +119,7 @@
     onExternal() { if (host && RV.current === 'chat' && RV.$('#chat-root', host)) { const ta = RV.$('#c-text', host); const keep = ta ? ta.value : ''; draw(); const t2 = RV.$('#c-text', host); if (t2) t2.value = keep; } },
     render(h) {
       host = h; S.dms = S.dms || [];
-      host.innerHTML = UI.head({ num: 12, group: 'Engagement', title: 'Community Chat', sub: 'Channels are auto-provisioned from enrollment; access is revoked the moment a learner becomes Inactive. Open this page in a second tab to see messages sync live.', actions: UI.scopeNote() }) +
+      host.innerHTML = UI.head({ num: 12, group: 'Engagement', title: 'Community Chat', sub: 'Channels are auto-provisioned from enrollment; access is revoked the moment a student becomes Inactive. Open this page in a second tab to see messages sync live.', actions: UI.scopeNote() }) +
         UI.flow(['Enrolment / status change', 'Channels provisioned or revoked', 'Role-scoped messaging', 'Report → moderate → immutable log'], -1, 'Workflow') + '<div class="chat" id="chat-root"></div>';
       draw();
       const root = RV.$('#chat-root', host);

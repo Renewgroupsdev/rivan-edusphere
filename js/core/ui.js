@@ -7,10 +7,11 @@
   /* ---------- badges ---------- */
   const TONES = {
     green: ['active', 'approved', 'issued', 'completed', 'present', 'published', 'paid', 'approved for issue', 'enrolled', 'result published', 'accepted', 'posted', 'connected', 'interested', 'yes', 'ok', 'recovered', 'appointment booked', 'verified', 'inside geofence', 'eligible', 'live'],
-    amber: ['pending', 'in progress', 'draft', 'rescheduled', 'counselling', 'application', 'under review', 'suspended', 'callback requested', 'pending admin approval', 'pending institute approval', 'pending finance approval', 'pending mentor review', 'returned', 'late', 'flagged', 'warning', 'open', 'medium'],
+    amber: ['pending', 'in progress', 'draft', 'rescheduled', 'counselling', 'application', 'under review', 'suspended', 'callback requested', 'pending admin approval', 'pending finance approval', 'pending mentor review', 'returned', 'late', 'flagged', 'warning', 'open', 'medium'],
     red: ['inactive', 'rejected', 'cancelled', 'revoked', 'absent', 'reversed', 'missed', 'not converted', 'not interested', 'no-show', 'blocked', 'not eligible', 'void', 'outside geofence', 'reversal', 'high', 'removed'],
     blue: ['new', 'contacted', 'scheduled', 'outbound', 'inbound', 'approved by admin', 'standard', 'quiz', 'assessment', 'assignment', 'certificate payable', 'settlement', 'mentor', 'blended', 'online', 'classroom'],
-    violet: ['strict', 'adjustment', 'tax deduction', 'admin', 'institute', 'counselling', 'orientation', 'mentor review'],
+    /* institute-stage approval is violet, so it reads differently from admin-stage approval (amber) */
+    violet: ['pending institute approval', 'strict', 'adjustment', 'tax deduction', 'admin', 'institute', 'counselling', 'orientation', 'mentor review'],
     gray: ['archived', 'not started', 'off', 'closed', 'none', 'n/a', 'inactive logo', 'done', 'system']
   };
   UI.tone = (t) => {
