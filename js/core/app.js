@@ -91,10 +91,10 @@
     RV.$$('.nav-i, .tn-i').forEach((a) => a.classList.toggle('on', a.dataset.key === mod.key));
     RV.$$('.nav-tree').forEach((t) => { const hit = !!RV.$('.nav-sub.on', t); t.classList.toggle('has-on', hit); if (hit) t.classList.add('open'); });
     const act = RV.$('.tn-i.on'); const trk = RV.$('.tn-track'); if (act && trk) { trk.scrollLeft = Math.max(0, act.offsetLeft - trk.clientWidth / 2 + act.offsetWidth / 2); RV.updateTopnav(); }
-    const cm = RV.$('#crumb-mod'); if (cm) cm.innerHTML = `<small>${esc(mod.group)}</small><i class="cs" style="font-style:normal"> / </i><span>${esc(modLabel(mod))}</span>`;
+    const cm = RV.$('#crumb-mod'); if (cm) cm.innerHTML = `<small>${esc(mod.group)}</small><i class="crumb-sep" style="font-style:normal"> / </i><span>${esc(modLabel(mod))}</span>`;
     document.title = mod.title + ' · Rivan EduSphere';
     document.body.classList.remove('side-open'); window.scrollTo(0, 0); RV.ui.closeAll(); host.className = 'view fade'; host.innerHTML = '';
-    if (key === 'notifications' && RV.modules.notifications) { RV.current = 'notifications'; const cm0 = RV.$('#crumb-mod'); if (cm0) cm0.innerHTML = '<small>Account</small><i class="cs" style="font-style:normal"> / </i><span>Notifications</span>'; RV.modules.notifications.render(host); return; }
+    if (key === 'notifications' && RV.modules.notifications) { RV.current = 'notifications'; const cm0 = RV.$('#crumb-mod'); if (cm0) cm0.innerHTML = '<small>Account</small><i class="crumb-sep" style="font-style:normal"> / </i><span>Notifications</span>'; RV.modules.notifications.render(host); return; }
     if (key === 'scan' && RV.scanLanding) { RV.scanLanding(host, paramOf()[0]); return; }
     if (!RV.can(mod.key, 'view')) { host.innerHTML = `<div class="denied">${ic('lock', 44)}<h2>Access restricted</h2><p>Your role (<b>${esc(RV.ROLES[RV.role()].label)}</b>) does not have <i>View</i> permission on <b>${esc(mod.title)}</b>. Permissions are managed in Administration → Permission Matrix.</p><a class="btn primary" href="#/dashboard">Back to dashboard</a></div>`; return; }
     try { RV.current = mod.key; RV.modules[mod.key].render(host, { params: paramOf() }); }

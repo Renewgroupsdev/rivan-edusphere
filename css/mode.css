@@ -215,7 +215,7 @@ html, body { overflow-x: hidden; } .view, .main { min-width: 0; }
   .dv-filter { flex-basis: 100%; }
 }
 
-@media (max-width: 1000px) { .cs { display: none; } html[data-nav="top"] .crumb { display: none; } html[data-nav="top"] .topbar .grow { flex: 1; } }
+@media (max-width: 1000px) { .crumb-sep { display: none; } html[data-nav="top"] .crumb { display: none; } html[data-nav="top"] .topbar .grow { flex: 1; } }
 :root[data-mode="dark"] body .ch-i.on { background: rgba(255,255,255,.18); color: #fff; box-shadow: inset 3px 0 0 #f2d99a; } :root[data-mode="dark"] body .ch-i.on .ic { color: #f2d99a; } :root[data-mode="dark"] body .ch-i { color: #c9d8f5; }
 
 /* ===== Top navigation layout: navy bar matching the side nav (both modes) ===== */
