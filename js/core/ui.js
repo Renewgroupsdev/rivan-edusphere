@@ -208,6 +208,7 @@
       if (q && cfg.search) r = r.filter((x) => String(cfg.search(x)).toLowerCase().includes(q));
       (cfg.filters || []).forEach((f) => { const v = st.f[f.key]; if (v) r = r.filter((x) => f.match(x, v)); });
       if (st.sort) { const c = cfg.columns.find((x) => x.key === st.sort); const g = c && (c.sort || ((x) => x[c.key])); if (g) r = r.slice().sort((a, b) => { const A = g(a), B = g(b); return (A > B ? 1 : A < B ? -1 : 0) * st.dir; }); }
+      else if (cfg.newestFirst !== false) r = r.slice().reverse(); /* default: last added shows first */
       filtered = r;
     };
     const render = () => {
